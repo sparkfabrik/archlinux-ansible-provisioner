@@ -84,8 +84,8 @@
         HOME: "{{ system.home | default(current_home) }}"
       register: agent_kubeconfig_output
       changed_when: "agent_kubeconfig_output.rc == 0 and 'already enabled' not in agent_kubeconfig_output.stdout"
-      # Exit 3 is a conflicting Codex setting and 4 a Python older than 3.11: report, do not fail.
-      failed_when: agent_kubeconfig_output.rc not in [0, 3, 4]
+      # Exit 3 means sparkdock left the Codex config alone: report it, do not fail.
+      failed_when: agent_kubeconfig_output.rc not in [0, 3]
       when: agent_kubeconfig_script.stat.exists
 
     - name: Warn when the agent kubeconfig installer is missing
@@ -96,4 +96,4 @@
     - name: Report a Codex kubeconfig conflict
       ansible.builtin.debug:
         msg: "{{ agent_kubeconfig_output.stdout }}{{ agent_kubeconfig_output.stderr }} Run `ajust sf-harness-guards` after fixing it."
-      when: agent_kubeconfig_script.stat.exists and agent_kubeconfig_output.rc in [3, 4]
+      when: agent_kubeconfig_script.stat.exists and agent_kubeconfig_output.rc == 3
