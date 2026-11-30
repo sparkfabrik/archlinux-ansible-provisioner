@@ -83,11 +83,12 @@
       environment:
         HOME: "{{ system.home | default(current_home) }}"
       register: agent_kubeconfig_output
-      changed_when: "'already enabled' not in agent_kubeconfig_output.stdout"
-      failed_when: false
+      changed_when: "agent_kubeconfig_output.rc == 0 and 'already enabled' not in agent_kubeconfig_output.stdout"
+      # Exit 3 is a conflicting setting in the user's Codex config: report it, do not fail.
+      failed_when: agent_kubeconfig_output.rc not in [0, 3]
       when: agent_kubeconfig_script.stat.exists
 
     - name: Report a Codex kubeconfig conflict
       ansible.builtin.debug:
         msg: "{{ agent_kubeconfig_output.stdout }}{{ agent_kubeconfig_output.stderr }} Run `ajust sf-harness-guards` after fixing it."
-      when: agent_kubeconfig_script.stat.exists and agent_kubeconfig_output.rc != 0
+      when: agent_kubeconfig_script.stat.exists and agent_kubeconfig_output.rc == 3
