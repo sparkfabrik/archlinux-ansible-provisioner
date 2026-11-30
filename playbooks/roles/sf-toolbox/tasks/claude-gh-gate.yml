@@ -25,7 +25,7 @@
 
     - name: Warn when the Claude writing guard installer is missing
       ansible.builtin.debug:
-        msg: "Update Sparkdock and run `ajust claude-gh-gate-enable` to install the Claude writing guard."
+        msg: "Update Sparkdock and run `ajust sf-harness-guards` to install the Claude writing guard."
       when: not claude_guard_script.stat.exists
 
 - name: Configure the Codex writing guard
@@ -54,10 +54,40 @@
 
     - name: Warn when the Codex writing guard installer is missing
       ansible.builtin.debug:
-        msg: "Update Sparkdock and run `ajust codex-writing-guard-enable` to install the Codex writing guard."
+        msg: "Update Sparkdock and run `ajust sf-harness-guards` to install the Codex writing guard."
       when: not codex_guard_script.stat.exists
 
     - name: Explain the Codex hook trust step
       ansible.builtin.debug:
         msg: "Open /hooks in Codex and review/trust new hook definitions. Registration does not grant trust."
       when: codex_guard_script.stat.exists
+
+- name: Point Codex shells at the agent-only kubeconfig
+  tags: [sf-toolbox, ai, agent-kubeconfig]
+  block:
+    - name: Check if the agent kubeconfig installer exists
+      become: true
+      become_user: "{{ system.username | default(current_user) }}"
+      ansible.builtin.stat:
+        path: "{{ sparkdock.path | default(sparkdock_default_path) }}/sjust/scripts/agent-kubeconfig.py"
+      register: agent_kubeconfig_script
+
+    - name: Add KUBECONFIG to the Codex config
+      become: true
+      become_user: "{{ system.username | default(current_user) }}"
+      ansible.builtin.command:
+        argv:
+          - python3
+          - "{{ sparkdock.path | default(sparkdock_default_path) }}/sjust/scripts/agent-kubeconfig.py"
+          - enable
+      environment:
+        HOME: "{{ system.home | default(current_home) }}"
+      register: agent_kubeconfig_output
+      changed_when: "'already enabled' not in agent_kubeconfig_output.stdout"
+      failed_when: false
+      when: agent_kubeconfig_script.stat.exists
+
+    - name: Report a Codex kubeconfig conflict
+      ansible.builtin.debug:
+        msg: "{{ agent_kubeconfig_output.stdout }}{{ agent_kubeconfig_output.stderr }} Run `ajust sf-harness-guards` after fixing it."
+      when: agent_kubeconfig_script.stat.exists and agent_kubeconfig_output.rc != 0

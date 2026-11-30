@@ -22,6 +22,7 @@ def main():
         ("claude-gh-gate", {"claude"}),
         ("codex-writing-guard", {"codex"}),
         ("writing-guard", {"claude", "codex"}),
+        ("agent-kubeconfig", set()),
     ):
         home = root / tag
         home.mkdir()
@@ -79,6 +80,9 @@ def main():
                 raise AssertionError(result.stdout + result.stderr)
             if run and not re.search(r"changed=0\s", result.stdout):
                 raise AssertionError(result.stdout)
+            if tag == "agent-kubeconfig":
+                config = (home / ".codex/config.toml").read_text()
+                assert str(home / ".local/state/agents/kube/config") in config, config
             for engine, path in paths.items():
                 if engine in engines:
                     data = json.loads(path.read_text())
