@@ -88,6 +88,11 @@
       failed_when: agent_kubeconfig_output.rc not in [0, 3]
       when: agent_kubeconfig_script.stat.exists
 
+    - name: Warn when the agent kubeconfig installer is missing
+      ansible.builtin.debug:
+        msg: "Update Sparkdock and run `ajust sf-harness-guards` to give Codex the agent-only kubeconfig."
+      when: not agent_kubeconfig_script.stat.exists
+
     - name: Report a Codex kubeconfig conflict
       ansible.builtin.debug:
         msg: "{{ agent_kubeconfig_output.stdout }}{{ agent_kubeconfig_output.stderr }} Run `ajust sf-harness-guards` after fixing it."
