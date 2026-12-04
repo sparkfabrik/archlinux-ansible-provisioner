@@ -325,6 +325,21 @@
       loop: "{{ toolbox.debian.npm | default([]) }}"
       when: ansible_facts['os_family'] == "Debian"
 
+# The netbird package ships the daemon unit disabled, and the CLI and the
+# desktop app need the daemon running. Containers without systemd skip it.
+- name: Enable the NetBird daemon (Archlinux)
+  tags: [sf-toolbox, packages]
+  ansible.builtin.systemd:
+    name: netbird.service
+    enabled: true
+    state: started
+  when:
+    - ansible_facts['os_family'] == "Archlinux"
+    - ansible_facts['architecture'] == 'x86_64'
+    - sf_toolbox_arch_repo | default(true) | bool
+    - ansible_facts['service_mgr'] == 'systemd'
+    - not ansible_check_mode
+
 - name: Migrate the user npm Codex after package installation
   tags: [sf-toolbox, packages]
   when:

@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- `sf-toolbox` installs the NetBird client, `netbird` and `netbird-ui`, from the SparkFabrik Arch repository on x86_64
+- `sf-toolbox` installs the NetBird client, `netbird` and `netbird-ui`, from the SparkFabrik Arch repository on x86_64, and enables `netbird.service`
 - sf-toolbox points Codex shells at the agent-only kubeconfig `~/.local/state/agents/kube/config`, so agents no longer change `~/.kube/config`
 - Update the Codex daemon when it falls behind the CLI.
 - `sf-toolbox` now turns off Herdr desktop app telemetry (tag `herdr-app`): it sets `"telemetry": false` in `~/.config/herdr-app/settings.json`, enforced on every run, and a `settings.json` symlinked from a dotfiles repo stays a link
