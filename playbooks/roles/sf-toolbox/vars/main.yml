@@ -22,6 +22,11 @@ toolbox:
       # PHP CLI for PHP tools such as the Drupal.org CLI. Arch ships iconv
       # disabled; tasks/php.yml enables it.
       - php
+    # Packages from the SparkFabrik pacman repository, which sf-toolbox
+    # enables on x86_64 only.
+    sparkfabrik_pacman:
+      - netbird
+      - netbird-ui
     # The npm packages below need a Node.js runtime, which no other package
     # here pulls in. On vanilla Arch that runtime is a pacman one. On Omarchy
     # it is not: see the npm runtime block in tasks/packages.yml.

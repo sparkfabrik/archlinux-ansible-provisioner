@@ -162,7 +162,12 @@
         # `pacman -T` honours provides and exits 127 listing what is missing.
         - name: Find the missing Arch packages
           ansible.builtin.command:
-            argv: "{{ ['pacman', '-T'] + (toolbox.arch.pacman | difference(omarchy_shadowed_pacman | default([]))) }}"
+            argv: "{{ ['pacman', '-T'] + (toolbox.arch.pacman | difference(omarchy_shadowed_pacman | default([]))) + sf_toolbox_sparkfabrik_pacman }}"
+          vars:
+            sf_toolbox_sparkfabrik_pacman: >-
+              {{ toolbox.arch.sparkfabrik_pacman
+                 if ansible_facts['architecture'] == 'x86_64' and (sf_toolbox_arch_repo | default(true) | bool)
+                 else [] }}
           register: sf_toolbox_pacman_check
           changed_when: false
           failed_when: sf_toolbox_pacman_check.rc not in [0, 127]
