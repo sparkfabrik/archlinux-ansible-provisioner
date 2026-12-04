@@ -143,6 +143,32 @@ jobs:
           mkdir -p /usr/share/wayland-sessions
           touch /usr/share/wayland-sessions/ci.desktop
 
+      # Machines set up before the Herdr packages have the app and herdr-core
+      # in the home folder; the full run below moves them to the packages.
+      - name: Install Herdr in the home folder as before the packages
+        env:
+          SUDO_USER: testuser
+          SPARKFABRIK_ARCH_REPO: "0"
+          TAGS: herdr-app
+        run: |
+          bin/install.linux
+          # The run resolves its user from SUDO_USER, which sudo resets, so
+          # look in whichever home it used.
+          data=$(dirname /home/*/.local/share/herdr-app)
+          test -x "${data}/herdr-app/herdr-app"
+          test -f "${data}/../bin/herdr-core"
+
+      # The move must keep the app folder while the old app runs from it. A
+      # stand-in process with the app's name, started with a relative path,
+      # is what a name or command-line match alone would miss.
+      - name: Start a Herdr desktop app from the home folder
+        run: |
+          app=$(dirname /home/*/.local/share/herdr-app)/herdr-app
+          cp /usr/bin/sleep "${app}/herdr-app"
+          cd "${app}" && setsid nohup ./herdr-app 3600 >/dev/null 2>&1 &
+          sleep 1
+          pgrep -x herdr-app
+
       - name: Run sf-toolbox installer
         env:
           SUDO_USER: testuser
@@ -161,13 +187,31 @@ jobs:
           upterm version
           /opt/google-cloud-sdk/bin/gcloud --version
 
-      - name: Verify the Herdr desktop app
+      - name: Verify the running Herdr desktop app kept its folder
+        env:
+          SUDO_USER: testuser
+          TAGS: herdr-app
         run: |
-          # The run resolves its user from SUDO_USER, which sudo resets, so
-          # look in whichever home it used.
           data=$(dirname /home/*/.local/share/herdr-app)
-          test -x "${data}/herdr-app/herdr-app"
-          test -f "${data}/applications/herdr-app.desktop"
+          test -d "${data}/herdr-app"
+          test ! -e "${data}/applications/herdr-app.desktop"
+          pkill -x herdr-app
+          sleep 1
+          bin/install.linux
+          test ! -e "${data}/herdr-app"
+
+      - name: Verify the move to the Herdr packages
+        run: |
+          pacman -Q herdr-app herdr-core
+          /usr/bin/hc --version
+          # The app folder is gone, so find the home from the app settings.
+          home=$(dirname "$(dirname /home/*/.config/herdr-app)")
+          test "$(readlink "${home}/.local/bin/herdr-core")" = /usr/bin/herdr-core
+          "${home}/.local/bin/hc" --version
+          test ! -e "${home}/.local/share/herdr-app"
+          test ! -e "${home}/.local/bin/herdr-app"
+          test ! -e "${home}/.local/share/applications/herdr-app.desktop"
+          test -f /usr/share/applications/herdr-app.desktop
 
       - name: Verify Upterm idempotency
         env:
