@@ -151,13 +151,15 @@
 
     # The app counts as installed only when its binary is there: a leftover
     # folder without it is installed again.
-    - name: Check for an installed Herdr desktop app
+    - name: Check for an installed Herdr desktop app in the home folder
       ansible.builtin.stat:
-        path: "{{ item }}"
-      loop:
-        - "{{ herdr_app_dir }}/herdr-app"
-        - /usr/bin/herdr-app
-      register: herdr_app_installed
+        path: "{{ herdr_app_dir }}/herdr-app"
+      register: herdr_app_home_installed
+
+    - name: Check for a packaged Herdr desktop app
+      ansible.builtin.stat:
+        path: /usr/bin/herdr-app
+      register: herdr_app_packaged
 
     - name: Report the Herdr desktop app skipped without a desktop session
       ansible.builtin.debug:
@@ -167,8 +169,8 @@
     - name: Install the Herdr desktop app from its release archive
       when:
         - herdr_app_sessions.matched > 0
-        - not (herdr_app_installed.results[0].stat.executable | default(false))
-        - not herdr_app_installed.results[1].stat.exists
+        - not (herdr_app_home_installed.stat.executable | default(false))
+        - not herdr_app_packaged.stat.exists
       become: true
       become_user: "{{ herdr_app_user }}"
       environment:
@@ -263,6 +265,9 @@
       when:
         - herdr_app_sessions.matched > 0
         - herdr_app_binary.stat.executable | default(false)
+        # A packaged app (herdr-packages.yml) brings its own command and
+        # launcher entry.
+        - not herdr_app_packaged.stat.exists
       become: true
       become_user: "{{ herdr_app_user }}"
       block:
@@ -337,7 +342,8 @@
 # machine has no hc and the herdr skill setup below writes no hc manual.
 # Install it once from Herdr's core release manifest, checked against its
 # sha256, the way Herdr's own core installer does on a first install.
-# Updates are left to the app and `hc update`.
+# Updates are left to the app and `hc update`. On Arch x86_64 with the
+# SparkFabrik repository, the herdr-core package provides it instead.
 - name: Set up herdr-core and telemetry for the Herdr desktop app
   tags: [sf-toolbox, packages, herdr, herdr-app]
   vars:

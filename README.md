@@ -37,7 +37,7 @@ On Arch, CachyOS and Omarchy, sf-toolbox leaves the system alone when every tool
 
 - **AI Coding**: opencode, openspec, codex
 - **Desktop AI (opt-in)**: ChatGPT/Codex desktop (`chatgpt`) on supported platforms
-- **Herdr desktop app**: installed once on machines with a desktop session, next to the `herdr` TUI; it updates itself afterwards
+- **Herdr desktop app**: on machines with a desktop session, next to the `herdr` TUI. On Arch x86_64 it comes with herdr-core (`hc`) from the SparkFabrik repository and updates with `pacman -Syu`, and earlier home-folder installs move to the packages; elsewhere it is installed once and updates itself
 - **Cloud/DevOps**: gcloud, glab, mkcert, docker (must be pre-installed)
 - **Task Runner**: just, ajust (SparkFabrik wrapper)
 - **Utilities**: gum, Upterm
