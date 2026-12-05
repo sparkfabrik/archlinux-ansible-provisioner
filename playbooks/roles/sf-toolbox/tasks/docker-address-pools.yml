@@ -1,0 +1,65 @@
+---
+# Docker's built-in pools fall back to 192.168.0.0/16 once the 172.x ranges
+# are used, and those networks then take the route to services and LANs in
+# that range. Restrict new networks to 172.16.0.0/12. Docker is not restarted
+# here: a restart stops running containers, so the task only prints it.
+- name: Keep new Docker networks out of `192.168.0.0/16`
+  tags: [sf-toolbox, docker]
+  when: ansible_facts['system'] == 'Linux'
+  vars:
+    docker_daemon_config: "{{ sf_toolbox_docker_daemon_config | default('/etc/docker/daemon.json') }}"
+    docker_address_pools:
+      - base: 172.16.0.0/12
+        size: 24
+  block:
+    - name: Check the Docker daemon configuration
+      ansible.builtin.stat:
+        path: "{{ docker_daemon_config }}"
+      register: docker_daemon_config_stat
+
+    - name: Read the Docker daemon configuration
+      ansible.builtin.slurp:
+        src: "{{ docker_daemon_config }}"
+      register: docker_daemon_config_raw
+      when: docker_daemon_config_stat.stat.exists
+
+    - name: Parse the Docker daemon configuration
+      ansible.builtin.set_fact:
+        docker_daemon_settings: >-
+          {{ (docker_daemon_config_raw.content | b64decode | trim | default('{}', true)) | from_json
+             if docker_daemon_config_stat.stat.exists else {} }}
+
+    - name: Create the Docker configuration directory
+      ansible.builtin.file:
+        path: "{{ docker_daemon_config | dirname }}"
+        state: directory
+        mode: "0755"
+      when: not docker_daemon_config_stat.stat.exists
+
+    # An existing `default-address-pools` is the developer's choice: keep it.
+    - name: Add `default-address-pools` to the Docker daemon configuration
+      ansible.builtin.copy:
+        dest: "{{ docker_daemon_config }}"
+        content: "{{ docker_daemon_settings | combine({'default-address-pools': docker_address_pools}) | to_nice_json(indent=2) }}\n"
+        mode: "{{ docker_daemon_config_stat.stat.mode | default('0644') }}"
+      register: docker_address_pools_config
+      when: "'default-address-pools' not in docker_daemon_settings"
+
+    - name: List Docker networks and their subnets
+      ansible.builtin.shell: |
+        {% raw %}docker network ls -q | xargs -r docker network inspect --format '{{.Name}} {{range .IPAM.Config}}{{.Subnet}} {{end}}'{% endraw %}
+      register: docker_network_subnets
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Report the Docker restart and the networks to recreate
+      ansible.builtin.debug:
+        msg: >-
+          {{ (['Restart Docker to use the new address pools, which stops running containers: sudo systemctl restart docker']
+              if docker_address_pools_config is changed else [])
+             + (['Docker networks still on 192.168 addresses, kept until removed or recreated (docker network rm <name>, or docker compose down in the project):']
+                + docker_192_networks if docker_192_networks | length > 0 else []) }}
+      vars:
+        docker_192_networks: "{{ docker_network_subnets.stdout_lines | default([]) | select('search', ' 192\\.168\\.') | map('trim') | list }}"
+      when: docker_address_pools_config is changed or docker_192_networks | length > 0
