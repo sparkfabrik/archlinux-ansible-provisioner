@@ -72,6 +72,9 @@
 - name: Install SparkFabrik HTTP Proxy
   import_tasks: http-proxy.yml
 
+- name: Keep new Docker networks out of `192.168.0.0/16`
+  ansible.builtin.import_tasks: docker-address-pools.yml
+
 - name: Configure AI tools
   import_tasks: ai.yml
 
