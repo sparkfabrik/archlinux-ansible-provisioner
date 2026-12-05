@@ -154,7 +154,12 @@ jobs:
       - name: Start a local repository availability fixture
         run: |
           mkdir -p /tmp/repository-fixture
-          touch /tmp/repository-fixture/sparkfabrik.db
+          # The published database and its signature: the role syncs pacman, and
+          # SigLevel Required accepts only a database the pinned key signed.
+          for f in sparkfabrik.db sparkfabrik.db.sig; do
+            curl -fsSL --retry 3 -o "/tmp/repository-fixture/${f}" \
+              "https://github.com/sparkfabrik/arch-packages/releases/download/repo/${f}"
+          done
           nohup python -m http.server 18765 --bind 127.0.0.1 --directory /tmp/repository-fixture > /tmp/repository-http.log 2>&1 &
           python - <<'PYTHON'
           import time, urllib.request
