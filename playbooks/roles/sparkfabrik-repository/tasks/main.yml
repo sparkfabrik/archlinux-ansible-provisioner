@@ -212,3 +212,16 @@
           [sparkfabrik]
           SigLevel = Required TrustedOnly
           Server = {{ sparkfabrik_repository_server }}
+      register: sparkfabrik_repository_block
+
+    # pacman installs nothing from a repository it has never synced, and a run
+    # that stopped right after adding the block would never sync it again.
+    - name: Check the SparkFabrik repository database
+      ansible.builtin.stat:
+        path: /var/lib/pacman/sync/sparkfabrik.db
+      register: sparkfabrik_repository_db
+
+    - name: Sync the package databases for the SparkFabrik repository
+      community.general.pacman:
+        update_cache: true
+      when: sparkfabrik_repository_block.changed or not sparkfabrik_repository_db.stat.exists
