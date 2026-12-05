@@ -185,6 +185,7 @@
           community.general.pacman:
             update_cache: true
             upgrade: true
+          register: sf_toolbox_system_upgrade
           when: sf_toolbox_pacman_check.rc == 127
 
         - name: Install the missing Arch packages
@@ -201,6 +202,20 @@
                  else 'Pacman package installation failed.' }}
               {{ ansible_failed_result.msg | default('') }}
               {{ ansible_failed_result.stderr | default('') }}
+
+    # The running ansible-playbook keeps the Python modules it already
+    # imported, so a module it loads later from the upgraded files can clash
+    # with them (cryptography 50 in memory, 51 on disk). Stop once the
+    # packages are installed and let the next run start on the new versions.
+    - name: Stop after an upgrade of Ansible or Python
+      ansible.builtin.fail:
+        msg: >-
+          The system upgrade replaced Ansible or Python packages while sf-toolbox was running
+          ({{ sf_toolbox_upgraded_runtime | join(', ') }}). The missing packages are installed;
+          run sf-toolbox again to finish the remaining steps.
+      vars:
+        sf_toolbox_upgraded_runtime: "{{ sf_toolbox_system_upgrade.packages | default([]) | select('match', '^(python|ansible)') | list }}"
+      when: sf_toolbox_upgraded_runtime | length > 0
 
     - name: Install npm packages (Archlinux)
       community.general.npm:

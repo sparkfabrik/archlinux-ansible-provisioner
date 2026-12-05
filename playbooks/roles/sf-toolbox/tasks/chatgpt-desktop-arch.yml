@@ -82,3 +82,14 @@
   failed_when: >-
     chatgpt_remaining_legacy.rc != 0
     or chatgpt_remaining_legacy.stdout_lines | intersect(['chatgpt-desktop', 'chatgpt', 'openai-codex-desktop']) | length > 0
+
+# Same reason as the stop after the toolbox package upgrade in packages.yml.
+- name: Stop after an upgrade of Ansible or Python
+  ansible.builtin.fail:
+    msg: >-
+      The system upgrade replaced Ansible or Python packages while sf-toolbox was running
+      ({{ chatgpt_upgraded_runtime | join(', ') }}). ChatGPT desktop is installed;
+      run sf-toolbox again to finish the remaining steps.
+  vars:
+    chatgpt_upgraded_runtime: "{{ chatgpt_system_upgrade.packages | default([]) | select('match', '^(python|ansible)') | list }}"
+  when: chatgpt_upgraded_runtime | length > 0
