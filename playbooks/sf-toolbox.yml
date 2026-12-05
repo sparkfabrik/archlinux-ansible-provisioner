@@ -32,3 +32,10 @@
   roles:
     - sparkdock
     - sf-toolbox
+
+  # The agent sync uses gum, which the sf-toolbox role installs.
+  post_tasks:
+    - name: Sync AI coding agent resources
+      ansible.builtin.import_role:
+        name: sparkdock
+        tasks_from: agents-sync

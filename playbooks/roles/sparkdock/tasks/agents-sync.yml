@@ -1,0 +1,49 @@
+---
+# Runs at the end of the play, once sf-toolbox has installed gum, which the sync
+# script needs for its output (sparkfabrik/archlinux-ansible-provisioner#319).
+- name: Sync AI coding agent resources from upstream repository
+  when: sparkfabrik | default(true)
+  tags: [sparkfabrik, sparkdock, ai-coding-agents]
+  block:
+    - name: Ensure agent cache directory exists
+      become: yes
+      become_user: "{{ system.username | default(current_user) }}"
+      ansible.builtin.file:
+        path: "{{ system.home | default(current_home) }}/.cache/sparkdock"
+        state: directory
+        mode: "0755"
+
+    - name: Make sparkdock bin scripts executable
+      become: yes
+      ansible.builtin.shell: chmod +x "{{ sparkdock.path | default(sparkdock_default_path) }}/bin/"*
+      changed_when: false
+
+    - name: Run agent resources sync
+      become: yes
+      become_user: "{{ system.username | default(current_user) }}"
+      ansible.builtin.shell: |
+        # Wrap gum to skip TTY-dependent subcommands (spin) in non-interactive Ansible context.
+        export _REAL_GUM=$(command -v gum)
+        gum() {
+          if [[ "$1" == "spin" ]]; then
+            shift
+            # Skip all arguments until the '--' separator.
+            while [[ $# -gt 0 && "$1" != "--" ]]; do shift; done
+            # Skip the '--' separator itself.
+            [[ "${1:-}" == "--" ]] && shift
+            "$@"
+          else
+            "$_REAL_GUM" "$@"
+          fi
+        }
+        export -f gum
+        {{ sparkdock.path | default(sparkdock_default_path) }}/bin/sparkdock-agents-sync
+      args:
+        executable: /bin/bash
+      register: agents_sync_output
+      changed_when: "'added' in agents_sync_output.stdout or 'updated' in agents_sync_output.stdout"
+
+    - name: Show agent resources sync output
+      ansible.builtin.debug:
+        msg: "{{ agents_sync_output.stdout_lines }}"
+      when: agents_sync_output.stdout_lines | length > 0

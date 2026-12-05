@@ -89,6 +89,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `sf-toolbox` completes on a fresh Arch install: the agent sync runs after `gum` is installed, and the SparkFabrik repository database is synced when it is missing
 - `sf-toolbox` on Arch stops with a message to run it again when its system upgrade replaces Ansible or Python packages, instead of crashing later in the run
 - `sf-toolbox` removes the legacy `sparkfabrik-plugins` Claude Code marketplace, its `@sparkfabrik-plugins` plugins and their cache through the Sparkdock cleanup script, which failed with `Repository not found` without access to the private repository; the plugins come from the claude.ai organization sync
 - The `herdr` agent skill setup now runs after the Herdr desktop app install and also with the `herdr-app` tag, so a first run also writes the manuals for `hc` (herdr-core) and `herdr-app` ([sparkfabrik/sparkdock#697](https://github.com/sparkfabrik/sparkdock/pull/697))
