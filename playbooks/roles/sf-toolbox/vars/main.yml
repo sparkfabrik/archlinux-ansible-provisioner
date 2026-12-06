@@ -19,6 +19,7 @@ toolbox:
       - openai-codex
       - gopls
       - ripgrep
+      - atuin
       # PHP CLI for PHP tools such as the Drupal.org CLI. Arch ships iconv
       # disabled; tasks/php.yml enables it.
       - php
@@ -64,6 +65,7 @@ toolbox:
       - openspec
       - gopls
       - ripgrep
+      - atuin
       # PHP CLI, the same formula sparkdock uses on macOS, with iconv built in.
       - php
     homebrew_casks:
@@ -103,6 +105,7 @@ toolbox:
     - gum
     - ajust
     - rg
+    - atuin
     - rtk
     - herdr
     - upterm
