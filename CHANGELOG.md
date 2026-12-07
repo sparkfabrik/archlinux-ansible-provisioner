@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `sf-toolbox` installs the tools the sparkdock shell uses, as sparkdock does on macOS: `starship`, `fzf`, `zoxide`, `eza`, `bat`, `fd`, `chafa`, `thefuck`, `kubectl`, `kubectx` and `yadm`
 - `sf-toolbox` installs Atuin: the `atuin` package on Arch Linux and the Homebrew `atuin` formula on Debian/Ubuntu
 - `sf-toolbox` sets Docker's `default-address-pools` to `172.16.0.0/12` on Linux, when none is set, and prints the Docker restart and the networks still on `192.168` addresses
 - `sf-toolbox` installs the NetBird client, `netbird` and `netbird-ui`, from the SparkFabrik Arch repository on x86_64, and enables `netbird.service`

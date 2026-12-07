@@ -20,6 +20,18 @@ toolbox:
       - gopls
       - ripgrep
       - atuin
+      # Tools the sparkdock shell uses, as sparkdock installs them on macOS.
+      - starship
+      - fzf
+      - zoxide
+      - eza
+      - bat
+      - fd
+      - chafa
+      - thefuck
+      - kubectl
+      - kubectx
+      - yadm
       # PHP CLI for PHP tools such as the Drupal.org CLI. Arch ships iconv
       # disabled; tasks/php.yml enables it.
       - php
@@ -66,6 +78,18 @@ toolbox:
       - gopls
       - ripgrep
       - atuin
+      # Tools the sparkdock shell uses, as sparkdock installs them on macOS.
+      - starship
+      - fzf
+      - zoxide
+      - eza
+      - bat
+      - fd
+      - chafa
+      - thefuck
+      - kubernetes-cli
+      - kubectx
+      - yadm
       # PHP CLI, the same formula sparkdock uses on macOS, with iconv built in.
       - php
     homebrew_casks:
@@ -106,6 +130,17 @@ toolbox:
     - ajust
     - rg
     - atuin
+    - starship
+    - fzf
+    - zoxide
+    - eza
+    - bat
+    - fd
+    - chafa
+    - thefuck
+    - kubectl
+    - kubectx
+    - yadm
     - rtk
     - herdr
     - upterm
