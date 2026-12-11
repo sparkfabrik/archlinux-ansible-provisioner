@@ -64,6 +64,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `sf-toolbox` installs the Herdr desktop app and herdr-core (`hc`) from the SparkFabrik Arch repository on x86_64 (tags `herdr`, `herdr-app`), and moves home-folder installs to the `herdr-app` and `herdr-core` packages without stopping running terminals
 - Switched ChatGPT desktop on Arch, CachyOS and Omarchy to OpenAI’s signed pacman repository; installed legacy desktop packages migrate automatically, while new installations remain opt-in
 
 - The GRUB menu no longer lists an "(EFI BootNext)" entry for every firmware boot option: the `system` role sets `GRUB_DISABLE_BOOTNEXT=true`

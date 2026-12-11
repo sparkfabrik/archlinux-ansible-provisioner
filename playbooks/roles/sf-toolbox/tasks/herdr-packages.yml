@@ -1,0 +1,352 @@
+---
+# On Arch x86_64 with the SparkFabrik repository, the Herdr desktop app and
+# herdr-core come from the herdr-app and herdr-core packages, which
+# `pacman -Syu` keeps current. Machines set up earlier have both in the home
+# folder, installed from Herdr's release archives and updating themselves; they
+# move to the packages here, without stopping running terminals:
+#
+# - The packages replace the home-folder copies whatever their versions, also
+#   when a copy updated itself past the package; the next `pacman -Syu`
+#   brings the newer release once the repository has it.
+# - ~/.local/bin/herdr-core becomes a link to /usr/bin/herdr-core instead of
+#   being removed: a running core and its clients start herdr-core again from
+#   the path they started with. The `hc` link next to it keeps working.
+# - The app's command link, launcher entry and icon in the home folder go, so
+#   the packaged ones take over. The app folders go only while no app runs
+#   from them; otherwise a later run removes them.
+#
+# Files that another package (or no package) owns in /usr/bin would conflict
+# with the Herdr packages, so such a machine keeps its current setup. The
+# release-archive install in herdr.yml skips once /usr/bin/herdr-app exists.
+- name: Install the Herdr desktop app and herdr-core from the SparkFabrik repository (Archlinux)
+  tags: [sf-toolbox, packages, herdr, herdr-app]
+  when:
+    - ansible_facts['os_family'] == "Archlinux"
+    - ansible_facts.get('architecture') == 'x86_64'
+    - sf_toolbox_arch_repo | default(true) | bool
+  vars:
+    herdr_pkg_user: "{{ system.username | default(current_user) }}"
+    herdr_pkg_home: "{{ system.home | default(current_home) }}"
+    herdr_pkg_app_dir: "{{ herdr_pkg_home }}/.local/share/herdr-app"
+    herdr_pkg_core_file: "{{ herdr_pkg_home }}/.local/bin/herdr-core"
+  block:
+    # The tasks below change files under this home, so a wrong home must
+    # never reach them. The same check guards the release-archive install.
+    - name: Check the home folder of the Herdr packages user
+      ansible.builtin.assert:
+        that:
+          - herdr_pkg_home | length > 0
+          - herdr_pkg_home is abs
+          - herdr_pkg_home != '/'
+          - herdr_pkg_home == '/root' or herdr_pkg_home is match('/home/[^/]+')
+          - herdr_pkg_home is not search('(^|/)\.\.?(/|$)')
+        fail_msg: "Refusing to manage Herdr in home folder '{{ herdr_pkg_home }}': it must be /root or a folder under /home/"
+        quiet: true
+
+    - name: Look for a graphical session for the Herdr packages
+      ansible.builtin.find:
+        paths: [/usr/share/wayland-sessions, /usr/share/xsessions]
+        patterns: "*.desktop"
+      register: herdr_pkg_sessions
+
+    # Every home-folder check and change runs as the user: a folder in the
+    # home that links elsewhere then never reaches files the user cannot
+    # change. Ansible's stat follows a symlink only with follow: true, so a
+    # herdr-core already moved to a link does not count as a copy.
+    - name: Check the Herdr copies in the home folder
+      become: true
+      become_user: "{{ herdr_pkg_user }}"
+      block:
+        - name: Check the home-folder Herdr desktop app
+          ansible.builtin.stat:
+            path: "{{ herdr_pkg_app_dir }}/herdr-app"
+          register: herdr_pkg_home_app
+
+        - name: Check the home-folder herdr-core
+          ansible.builtin.stat:
+            path: "{{ herdr_pkg_core_file }}"
+            follow: false
+          register: herdr_pkg_home_core
+
+        # An interrupted self-update can leave only the staging folders.
+        - name: Check the home-folder Herdr desktop app folders
+          ansible.builtin.stat:
+            path: "{{ item }}"
+            follow: false
+          loop:
+            - "{{ herdr_pkg_app_dir }}"
+            - "{{ herdr_pkg_app_dir }}.new"
+            - "{{ herdr_pkg_app_dir }}.new.json"
+            - "{{ herdr_pkg_app_dir }}.old"
+          register: herdr_pkg_home_app_folders
+
+    - name: Record the Herdr copies in the home folder
+      ansible.builtin.set_fact:
+        herdr_pkg_has_core: "{{ herdr_pkg_home_core.stat.isreg | default(false) }}"
+        herdr_pkg_app_leftovers: >-
+          {{ herdr_pkg_home_app_folders.results
+             | selectattr('stat.exists') | map(attribute='item') | list }}
+
+    # The app comes with herdr-core as its dependency. A herdr-core copy
+    # without the app moves to the package too.
+    - name: Choose the Herdr packages for this machine
+      ansible.builtin.set_fact:
+        herdr_pkg_wanted: >-
+          {{ ['herdr-app', 'herdr-core']
+             if herdr_pkg_sessions.matched > 0 or (herdr_pkg_home_app.stat.executable | default(false))
+             else ['herdr-core'] if herdr_pkg_has_core | bool
+             else [] }}
+
+    # `pacman -T` lists the packages that are not installed. It is the check
+    # packages.yml uses: package_facts fails while a repository added in this
+    # run has no database yet. psutil lets community.general.pids below look
+    # for an app still running from the home folder.
+    - name: Find the Herdr packages that are not installed
+      ansible.builtin.command:
+        argv: [pacman, -T, herdr-app, herdr-core, python-psutil]
+      register: herdr_pkg_not_installed
+      changed_when: false
+      failed_when: herdr_pkg_not_installed.rc not in [0, 127]
+      check_mode: false
+
+    # The home-folder app folders are cleaned up when the packaged app is
+    # wanted or already installed; psutil comes along only for that cleanup.
+    - name: Decide whether the home-folder Herdr desktop app is cleaned up
+      ansible.builtin.set_fact:
+        herdr_pkg_app_cleanup: >-
+          {{ herdr_pkg_app_leftovers | length > 0
+             and ('herdr-app' in herdr_pkg_wanted
+                  or 'herdr-app' not in herdr_pkg_not_installed.stdout_lines) }}
+
+    - name: Check the Herdr commands in /usr/bin
+      ansible.builtin.stat:
+        path: "{{ item.path }}"
+        follow: false
+      loop:
+        - { path: /usr/bin/herdr-app, package: herdr-app }
+        - { path: /usr/bin/herdr-core, package: herdr-core }
+        - { path: /usr/bin/hc, package: herdr-core }
+      loop_control:
+        label: "{{ item.path }}"
+      register: herdr_pkg_usr_files
+
+    # A command that exists while the wanted Herdr package that ships it is
+    # not installed belongs to another package or to no package, and
+    # installing that package would conflict with it.
+    - name: Find conflicting and missing Herdr packages
+      ansible.builtin.set_fact:
+        herdr_pkg_conflicts: >-
+          {{ herdr_pkg_usr_files.results
+             | selectattr('stat.exists')
+             | selectattr('item.package', 'in', herdr_pkg_wanted)
+             | selectattr('item.package', 'in', herdr_pkg_not_installed.stdout_lines)
+             | map(attribute='item.path') | list }}
+        herdr_pkg_missing: >-
+          {{ (herdr_pkg_wanted + (['python-psutil'] if herdr_pkg_app_cleanup | bool else []))
+             | select('in', herdr_pkg_not_installed.stdout_lines) | list }}
+
+    - name: Report Herdr files owned by other packages
+      ansible.builtin.debug:
+        msg: >-
+          The Herdr packages are not installed because these files would
+          conflict with them: {{ herdr_pkg_conflicts | join(', ') }}.
+          Remove them, then rerun the herdr tag.
+      when: herdr_pkg_conflicts | length > 0
+
+    # A full upgrade, as in packages.yml: refreshing the databases and then
+    # installing only these packages would be a partial upgrade.
+    - name: Install the missing Herdr packages
+      when:
+        - herdr_pkg_missing | length > 0
+        - herdr_pkg_conflicts | length == 0
+      block:
+        - name: Announce the full system upgrade for the Herdr packages
+          ansible.builtin.debug:
+            msg: >-
+              Installing {{ herdr_pkg_missing | join(', ') }}. To avoid a partial upgrade,
+              sf-toolbox first upgrades the whole system with `pacman -Syu`.
+
+        - name: Upgrade the system before installing the Herdr packages
+          community.general.pacman:
+            update_cache: true
+            upgrade: true
+          register: herdr_pkg_system_upgrade
+
+        - name: Install the Herdr packages
+          community.general.pacman:
+            name: "{{ herdr_pkg_missing }}"
+            state: present
+
+    - name: Find the Herdr packages installed now
+      ansible.builtin.command:
+        argv: [pacman, -T, herdr-app, herdr-core, python-psutil]
+      register: herdr_pkg_not_installed_now
+      changed_when: false
+      failed_when: herdr_pkg_not_installed_now.rc not in [0, 127]
+      check_mode: false
+
+    - name: Point the home-folder herdr-core at the packaged one
+      become: true
+      become_user: "{{ herdr_pkg_user }}"
+      ansible.builtin.file:
+        src: /usr/bin/herdr-core
+        dest: "{{ herdr_pkg_core_file }}"
+        state: link
+        # The link replaces the file in one rename.
+        force: true
+      register: herdr_pkg_core_linked
+      when:
+        - herdr_pkg_has_core | bool
+        - "'herdr-core' not in herdr_pkg_not_installed_now.stdout_lines"
+
+    - name: Move the Herdr desktop app to the package
+      when: "'herdr-app' not in herdr_pkg_not_installed_now.stdout_lines"
+      become: true
+      become_user: "{{ herdr_pkg_user }}"
+      block:
+        - name: Check the home-folder herdr-app command
+          ansible.builtin.stat:
+            path: "{{ herdr_pkg_home }}/.local/bin/herdr-app"
+            follow: false
+          register: herdr_pkg_home_command
+
+        - name: Check the home-folder Herdr launcher entry
+          ansible.builtin.stat:
+            path: "{{ herdr_pkg_home }}/.local/share/applications/herdr-app.desktop"
+            follow: false
+          register: herdr_pkg_home_entry
+
+        - name: Read the home-folder Herdr launcher entry
+          ansible.builtin.slurp:
+            path: "{{ herdr_pkg_home_entry.stat.path }}"
+          register: herdr_pkg_home_entry_content
+          when: herdr_pkg_home_entry.stat.isreg | default(false)
+
+        # Only what sf-toolbox or Herdr's installer created goes: a link into
+        # the app folder, and a launcher entry that starts the home-folder app.
+        # The same-named entry in the home folder would hide the packaged one.
+        - name: Remove the home-folder herdr-app command
+          ansible.builtin.file:
+            path: "{{ herdr_pkg_home_command.stat.path }}"
+            state: absent
+          when:
+            - herdr_pkg_home_command.stat.islnk | default(false)
+            # The raw target also matches when the home sits behind a symlink.
+            - >-
+              herdr_pkg_home_command.stat.lnk_target.startswith(herdr_pkg_app_dir ~ '/')
+              or herdr_pkg_home_command.stat.lnk_source.startswith(herdr_pkg_app_dir ~ '/')
+
+        - name: Remove the home-folder Herdr launcher entry
+          ansible.builtin.file:
+            path: "{{ herdr_pkg_home_entry.stat.path }}"
+            state: absent
+          when: >-
+            (herdr_pkg_home_entry_content.content | default('') | b64decode)
+            is search('(?m)^Exec=\S*/\.local/(bin|share/herdr-app)/herdr-app')
+
+        - name: Remove the home-folder Herdr icon
+          ansible.builtin.file:
+            path: "{{ herdr_pkg_home }}/.local/share/icons/hicolor/scalable/apps/herdr-app.svg"
+            state: absent
+          register: herdr_pkg_home_icon
+
+        # Only a user icon theme that already has a cache needs it rebuilt.
+        - name: Check for a user icon theme cache
+          ansible.builtin.stat:
+            path: "{{ herdr_pkg_home }}/.local/share/icons/hicolor/icon-theme.cache"
+          register: herdr_pkg_icon_cache
+          when: herdr_pkg_home_icon is changed
+
+        - name: Refresh the user icon theme cache
+          ansible.builtin.command:
+            argv: [gtk-update-icon-cache, -f, -t, "{{ herdr_pkg_home }}/.local/share/icons/hicolor"]
+          when:
+            - herdr_pkg_home_icon is changed
+            - herdr_pkg_icon_cache.stat.exists
+          changed_when: true
+          failed_when: false
+
+        # Removing a folder under a running app would break its self-update
+        # and any file it still opens, so the folders wait for the app to
+        # quit. Matching by name also finds the packaged app, so the
+        # executable of each herdr-app process decides: any herdr-app not
+        # running from /usr counts as the home-folder copy, and an unclear
+        # case keeps the folders. When the executable cannot be read, the
+        # process state decides: one that is gone or exited and not yet
+        # reaped (state Z or X) is not running, anything else keeps the
+        # folders. Without psutil (a check-mode run that skipped the install)
+        # the folders stay.
+        - name: Remove the home-folder Herdr desktop app once it is not running
+          when:
+            - herdr_pkg_app_cleanup | bool
+            - "'python-psutil' not in herdr_pkg_not_installed_now.stdout_lines"
+          block:
+            - name: Find the running Herdr desktop apps
+              community.general.pids:
+                name: herdr-app
+              register: herdr_pkg_app_pids
+
+            - name: Read the executables of the running Herdr desktop apps
+              become: false
+              ansible.builtin.stat:
+                path: "/proc/{{ item }}/exe"
+                follow: false
+              loop: "{{ herdr_pkg_app_pids.pids }}"
+              register: herdr_pkg_app_exes
+              failed_when: false
+
+            - name: Read the state of the Herdr desktop apps with an unreadable executable
+              become: false
+              ansible.builtin.slurp:
+                path: "/proc/{{ item }}/stat"
+              loop: >-
+                {{ herdr_pkg_app_exes.results | rejectattr('stat', 'defined')
+                   | map(attribute='item') | list }}
+              register: herdr_pkg_app_states
+              failed_when: false
+
+            - name: Record the Herdr desktop apps running from the home folder
+              ansible.builtin.set_fact:
+                herdr_pkg_app_running: >-
+                  {{ (herdr_pkg_app_exes.results
+                      | selectattr('stat', 'defined') | map(attribute='stat')
+                      | selectattr('exists')
+                      | map(attribute='lnk_target', default='')
+                      | reject('match', '/usr/') | list)
+                     + (herdr_pkg_app_states.results
+                        | selectattr('content', 'defined') | map(attribute='content')
+                        | map('b64decode') | reject('search', '\) [ZX] ') | list) }}
+
+            - name: Remove the home-folder Herdr desktop app
+              ansible.builtin.file:
+                path: "{{ item }}"
+                state: absent
+              loop: "{{ herdr_pkg_app_leftovers }}"
+              when: herdr_pkg_app_running | length == 0
+
+            - name: Report the Herdr desktop app still running from the home folder
+              ansible.builtin.debug:
+                msg: >-
+                  The Herdr desktop app now comes from the herdr-app package, but the old copy in
+                  {{ herdr_pkg_app_dir }} is still running and stays until it quits. Quit Herdr,
+                  start it again from the launcher, and rerun the herdr tag to remove the old copy.
+              when: herdr_pkg_app_running | length > 0
+
+    - name: Report the move to the Herdr packages
+      ansible.builtin.debug:
+        msg: >-
+          Herdr now runs from the SparkFabrik packages and updates with `pacman -Syu`.
+          Running terminals keep running. Run `hc server restart` when convenient to move
+          the running core to the packaged binary.
+      when: herdr_pkg_core_linked is changed
+
+    # Same reason as the stop after the toolbox package upgrade in packages.yml.
+    - name: Stop after an upgrade of Ansible or Python
+      ansible.builtin.fail:
+        msg: >-
+          The system upgrade replaced Ansible or Python packages while sf-toolbox was running
+          ({{ herdr_pkg_upgraded_runtime | join(', ') }}). The Herdr packages are installed;
+          run sf-toolbox again to finish the remaining steps.
+      vars:
+        herdr_pkg_upgraded_runtime: "{{ herdr_pkg_system_upgrade.packages | default([]) | select('match', '^(python|ansible)') | list }}"
+      when: herdr_pkg_upgraded_runtime | length > 0
