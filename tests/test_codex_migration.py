@@ -54,7 +54,7 @@ class MigrationTest(unittest.TestCase):
         other.symlink_to(self.root / "unrelated")
         self.assertIsNone(prefix.user_prefix(other, self.home))
 
-    def test_conflict_check_allows_only_recognized_npm_codex(self):
+    def conflict_script(self, tool):
         source = (REPO / "bin/install.linux").read_text()
         functions = source[
             source.index("is_mise_managed() {") : source.index("# ─── Bootstrap")
@@ -71,15 +71,18 @@ NONINTERACTIVE=0
         (catalog / "bin/common").mkdir(parents=True)
         (catalog / "playbooks/roles/sf-toolbox/vars").mkdir(parents=True)
         (catalog / "playbooks/roles/sf-toolbox/vars/main.yml").write_text(
-            "toolbox:\n  detect: [codex]\n"
+            f"toolbox:\n  detect: [{tool}]\n"
         )
         for name in ("parse-toolbox-packages.py", "codex-npm-prefix.py"):
             (catalog / "bin/common" / name).symlink_to(REPO / "bin/common" / name)
-        script = (
+        return (
             bootstrap
             + functions
             + f"\nREPO_DIR={shlex.quote(str(catalog))}\ncheck_conflicts\n"
         )
+
+    def test_conflict_check_allows_only_recognized_npm_codex(self):
+        script = self.conflict_script("codex")
         result = subprocess.run(
             ["bash", "-c", script],
             env=self.env,
@@ -100,6 +103,19 @@ NONINTERACTIVE=0
         )
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("Conflicting tools detected", result.stdout + result.stderr)
+
+    def test_conflict_check_resolves_symlinked_usr_bin(self):
+        # Arch links /usr/sbin to /usr/bin; Herdr panes list /usr/sbin first.
+        sbin = self.root / "sbin"
+        sbin.symlink_to("/usr/bin")
+        result = subprocess.run(
+            ["bash", "-c", self.conflict_script("env")],
+            env=self.env | {"PATH": f"{sbin}{os.pathsep}{self.env['PATH']}"},
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_wrapper_passes_user_path_as_json(self):
         source = (REPO / "bin/install.linux").read_text()
