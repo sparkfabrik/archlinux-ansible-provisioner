@@ -204,8 +204,10 @@ is_sf_managed() {
   local tool="$1" path="$2"
   # Brew-managed (Debian)
   [[ "${path}" == /home/linuxbrew/.linuxbrew/bin/* ]] && return 0
-  # Pacman/npm-global managed (Arch) — both install to /usr/bin
-  [[ "${OS_FAMILY}" == "Archlinux" && "${path}" == /usr/bin/* ]] && return 0
+  # Pacman/npm-global managed (Arch) — both install to /usr/bin. Resolve the
+  # directory, because /usr/sbin and /bin are symlinks to it and a PATH that
+  # lists them first makes command -v report /usr/sbin/<tool>.
+  [[ "${OS_FAMILY}" == "Archlinux" && "$(readlink -f "${path%/*}")" == /usr/bin ]] && return 0
   # An Omarchy mise wrapper in ~/.local/bin never reaches this function:
   # check_conflicts calls is_mise_managed first and delegates.
   # sf-toolbox direct installs (non-brew, non-pacman)
