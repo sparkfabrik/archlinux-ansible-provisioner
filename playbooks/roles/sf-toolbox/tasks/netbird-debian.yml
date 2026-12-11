@@ -1,0 +1,105 @@
+---
+# NetBird publishes its client in a signed apt repository. The keyring and the
+# source list use the same paths and line as the official install script, so a
+# machine that ran that script ends up with one source and no conflicting
+# `Signed-By`. The `.deb` postinst runs `netbird service install` and
+# `netbird service start`, so the daemon is enabled without a systemd task.
+- name: Install the NetBird client (Debian/Ubuntu)
+  vars:
+    netbird_key_fingerprint: EFE37DF047DF7CCDF1FC54FA83F79AD029778355
+    netbird_keyring: /usr/share/keyrings/netbird-archive-keyring.gpg
+  block:
+    - name: Install the NetBird repository prerequisites
+      ansible.builtin.apt:
+        name: [ca-certificates, gpg]
+        state: present
+
+    - name: Create the download cache
+      ansible.builtin.file:
+        path: /var/cache/sf-toolbox
+        state: directory
+        mode: "0755"
+
+    - name: Download the NetBird signing key
+      ansible.builtin.get_url:
+        url: https://pkgs.netbird.io/debian/public.key
+        dest: /var/cache/sf-toolbox/netbird.asc
+        mode: "0644"
+
+    - name: Create a temporary GnuPG home
+      ansible.builtin.tempfile:
+        state: directory
+        suffix: netbird
+      register: netbird_gnupg_home
+      changed_when: false
+      check_mode: false
+
+    - name: Verify and install the NetBird signing key
+      block:
+        - name: Inspect the NetBird key fingerprint
+          ansible.builtin.command:
+            argv:
+              - gpg
+              - --homedir
+              - "{{ netbird_gnupg_home.path }}"
+              - --batch
+              - --with-colons
+              - --show-keys
+              - /var/cache/sf-toolbox/netbird.asc
+          register: netbird_key
+          changed_when: false
+          check_mode: false
+
+        - name: Verify the pinned NetBird key
+          ansible.builtin.assert:
+            that:
+              - "netbird_key.stdout_lines | select('match', '^pub:') | list | length == 1"
+              - "('fpr:::::::::' ~ netbird_key_fingerprint ~ ':') in netbird_key.stdout_lines"
+            fail_msg: The NetBird signing key does not match the pinned fingerprint
+
+        - name: Convert the NetBird key to a binary keyring
+          ansible.builtin.command:
+            argv:
+              - gpg
+              - --homedir
+              - "{{ netbird_gnupg_home.path }}"
+              - --batch
+              - --yes
+              - --output
+              - "{{ netbird_gnupg_home.path }}/netbird.gpg"
+              - --dearmor
+              - /var/cache/sf-toolbox/netbird.asc
+          changed_when: false
+          check_mode: false
+
+        - name: Install the NetBird keyring
+          ansible.builtin.copy:
+            src: "{{ netbird_gnupg_home.path }}/netbird.gpg"
+            dest: "{{ netbird_keyring }}"
+            remote_src: true
+            owner: root
+            group: root
+            mode: "0644"
+      always:
+        - name: Remove the temporary GnuPG home
+          ansible.builtin.file:
+            path: "{{ netbird_gnupg_home.path }}"
+            state: absent
+          changed_when: false
+          check_mode: false
+
+    - name: Add the NetBird apt repository
+      ansible.builtin.copy:
+        dest: /etc/apt/sources.list.d/netbird.list
+        content: |
+          deb [signed-by={{ netbird_keyring }}] https://pkgs.netbird.io/debian stable main
+        owner: root
+        group: root
+        mode: "0644"
+      register: netbird_apt_source
+
+    - name: Install the NetBird packages
+      ansible.builtin.apt:
+        name: "{{ toolbox.debian.netbird_apt }}"
+        state: present
+        update_cache: "{{ netbird_apt_source.changed }}"

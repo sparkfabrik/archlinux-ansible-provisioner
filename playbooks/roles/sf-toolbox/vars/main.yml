@@ -62,6 +62,11 @@ toolbox:
   debian:
     apt:
       - libnss3-tools
+    # Packages from the NetBird apt repository, which tasks/netbird-debian.yml
+    # adds with a pinned signing key.
+    netbird_apt:
+      - netbird
+      - netbird-ui
     homebrew_taps:
       - anomalyco/tap
       - owenthereal/upterm

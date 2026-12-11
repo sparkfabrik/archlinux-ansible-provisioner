@@ -355,6 +355,11 @@
     - ansible_facts.get('service_mgr') == 'systemd'
     - not ansible_check_mode
 
+- name: Install the NetBird client (Debian/Ubuntu)
+  tags: [sf-toolbox, packages]
+  ansible.builtin.import_tasks: netbird-debian.yml
+  when: ansible_facts['os_family'] == "Debian"
+
 - name: Migrate the user npm Codex after package installation
   tags: [sf-toolbox, packages]
   when:
