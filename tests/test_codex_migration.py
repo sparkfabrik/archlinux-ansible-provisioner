@@ -239,6 +239,11 @@ m.exit_json(changed=False)
                 "tasks": tasks,
             }
         ]
+        # Relative imports in the task list resolve next to the playbook.
+        for task_file in (ROLE / "tasks").glob("*.yml"):
+            link = self.root / task_file.name
+            if not link.exists():
+                link.symlink_to(task_file)
         playbook = self.root / "play.json"
         playbook.write_text(json.dumps(play))
         result = subprocess.run(
