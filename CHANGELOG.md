@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `sf-toolbox` installs the `herdr-core` package (`hc`) on Arch x86_64 machines without a desktop session
 - `sf-toolbox` installs the NetBird client, `netbird` and `netbird-ui`, on Debian/Ubuntu from the NetBird apt repository with a pinned signing key; the package enables the daemon
 - `sf-toolbox` installs the tools the sparkdock shell uses, as sparkdock does on macOS: `starship`, `fzf`, `zoxide`, `eza`, `bat`, `fd`, `chafa`, `thefuck`, `kubectl`, `kubectx` and `yadm`
 - `sf-toolbox` installs Atuin: the `atuin` package on Arch Linux and the Homebrew `atuin` formula on Debian/Ubuntu
