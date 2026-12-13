@@ -1,0 +1,88 @@
+---
+# Arch-based systems only (Arch, CachyOS, Omarchy): Debian and Ubuntu clean
+# their apt cache through apt's own timers.
+- name: Clean package caches automatically (Archlinux)
+  tags: [sf-toolbox, pkg-cache-cleanup]
+  when: ansible_facts['os_family'] == "Archlinux"
+  block:
+    - name: Install `pacman-contrib` for `paccache`
+      community.general.pacman:
+        name: pacman-contrib
+        state: present
+
+    - name: Ensure the `paccache` service drop-in directory exists
+      ansible.builtin.file:
+        path: /etc/systemd/system/paccache.service.d
+        state: directory
+        mode: "0755"
+
+    # The stock unit runs one `paccache -r` pass that keeps three versions of
+    # every package and never removes uninstalled ones.
+    - name: Keep two package versions and drop uninstalled packages from the pacman cache
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/paccache.service.d/sparkfabrik.conf
+        mode: "0644"
+        content: |
+          [Service]
+          ExecStart=
+          ExecStart=/usr/bin/paccache -rk2
+          ExecStart=/usr/bin/paccache -ruk0
+
+    - name: Enable the weekly `paccache` timer
+      ansible.builtin.systemd:
+        name: paccache.timer
+        enabled: true
+        daemon_reload: true
+      when:
+        - ansible_facts.get('service_mgr') == 'systemd'
+        - not ansible_check_mode
+
+    - name: Install the AUR cache cleanup script
+      ansible.builtin.copy:
+        src: sf-aur-cache-clean
+        dest: /usr/local/bin/sf-aur-cache-clean
+        mode: "0755"
+
+    - name: Install the AUR cache cleanup user service
+      ansible.builtin.copy:
+        dest: /etc/systemd/user/sf-aur-cache-clean.service
+        mode: "0644"
+        content: |
+          [Unit]
+          Description=Clean the paru and yay caches
+
+          [Service]
+          Type=oneshot
+          ExecStart=/usr/local/bin/sf-aur-cache-clean
+          Nice=19
+          IOSchedulingClass=idle
+
+    - name: Install the weekly AUR cache cleanup user timer
+      ansible.builtin.copy:
+        dest: /etc/systemd/user/sf-aur-cache-clean.timer
+        mode: "0644"
+        content: |
+          [Unit]
+          Description=Clean the paru and yay caches weekly
+
+          [Timer]
+          OnCalendar=weekly
+          RandomizedDelaySec=1h
+          Persistent=true
+
+          [Install]
+          WantedBy=timers.target
+
+    # Equivalent to `systemctl --global enable`, which needs no running
+    # manager: the timer starts in every user session from the next login.
+    - name: Ensure the global user timers directory exists
+      ansible.builtin.file:
+        path: /etc/systemd/user/timers.target.wants
+        state: directory
+        mode: "0755"
+
+    - name: Enable the AUR cache cleanup timer for every user
+      ansible.builtin.file:
+        src: /etc/systemd/user/sf-aur-cache-clean.timer
+        dest: /etc/systemd/user/timers.target.wants/sf-aur-cache-clean.timer
+        state: link

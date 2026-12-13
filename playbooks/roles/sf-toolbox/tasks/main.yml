@@ -108,6 +108,9 @@
 - name: Remove the legacy sparkfabrik-plugins Claude Code marketplace
   import_tasks: claude-plugin-cleanup.yml
 
+- name: Clean package caches automatically
+  import_tasks: pkg-cache-cleanup.yml
+
 - name: Install the Omarchy bar widget
   import_tasks: omarchy-bar.yml
 
