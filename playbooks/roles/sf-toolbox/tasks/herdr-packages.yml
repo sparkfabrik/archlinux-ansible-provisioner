@@ -87,15 +87,15 @@
           {{ herdr_pkg_home_app_folders.results
              | selectattr('stat.exists') | map(attribute='item') | list }}
 
-    # The app comes with herdr-core as its dependency. A herdr-core copy
-    # without the app moves to the package too.
+    # The app comes with herdr-core as its dependency. A machine without a
+    # desktop session still gets herdr-core: `hc machine add` connects to such
+    # machines and needs `hc` there.
     - name: Choose the Herdr packages for this machine
       ansible.builtin.set_fact:
         herdr_pkg_wanted: >-
           {{ ['herdr-app', 'herdr-core']
              if herdr_pkg_sessions.matched > 0 or (herdr_pkg_home_app.stat.executable | default(false))
-             else ['herdr-core'] if herdr_pkg_has_core | bool
-             else [] }}
+             else ['herdr-core'] }}
 
     # `pacman -T` lists the packages that are not installed. It is the check
     # packages.yml uses: package_facts fails while a repository added in this
