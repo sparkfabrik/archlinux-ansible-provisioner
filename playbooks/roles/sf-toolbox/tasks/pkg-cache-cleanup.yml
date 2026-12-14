@@ -17,8 +17,10 @@
         mode: "0755"
 
     # The stock unit runs one `paccache -r` pass that keeps three versions of
-    # every package and never removes uninstalled ones.
-    - name: Keep two package versions and drop uninstalled packages from the pacman cache
+    # every package and never removes uninstalled ones. Interrupted downloads
+    # leave `download-*` directories that paccache ignores; those older than a
+    # day cannot belong to a running pacman.
+    - name: Keep two package versions and drop uninstalled packages and stale downloads from the pacman cache
       ansible.builtin.copy:
         dest: /etc/systemd/system/paccache.service.d/sparkfabrik.conf
         mode: "0644"
@@ -27,6 +29,7 @@
           ExecStart=
           ExecStart=/usr/bin/paccache -rk2
           ExecStart=/usr/bin/paccache -ruk0
+          ExecStart=/usr/bin/find /var/cache/pacman/pkg -mindepth 1 -maxdepth 1 -type d -name download-* -mmin +1440 -exec rm -rf {} +
 
     - name: Enable the weekly `paccache` timer
       ansible.builtin.systemd:
