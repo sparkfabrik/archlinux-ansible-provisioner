@@ -1,0 +1,122 @@
+#!/usr/bin/env bash
+# Cleans the AUR helper caches of the current user, as `paru -Sc` and
+# `yay -Sc` do but without prompts, so a timer can run it:
+# - drops the clone of every AUR package that is no longer installed;
+# - removes untracked files (sources, built packages) from the other clones;
+# - removes untracked files from paru PKGBUILD repositories, never the
+#   repositories themselves.
+set -euo pipefail
+
+usage() {
+    echo "Usage: sf-aur-cache-clean [--dry-run]"
+    echo "Clean the paru and yay caches of the current user."
+}
+
+dry_run=0
+case "${1:-}" in
+    "") ;;
+    --dry-run) dry_run=1 ;;
+    -h | --help)
+        usage
+        exit 0
+        ;;
+    *)
+        usage >&2
+        exit 2
+        ;;
+esac
+
+cache_home="${XDG_CACHE_HOME:-${HOME}/.cache}"
+
+# A clone is installed when any package it builds is installed. Split
+# packages build several names from one clone, so read them all.
+clone_installed() {
+    local dir="$1" name
+    local -a names=()
+    if [[ -f "${dir}/.SRCINFO" ]]; then
+        mapfile -t names < <(awk -F' = ' '/^pkgname = /{print $2}' "${dir}/.SRCINFO")
+    fi
+    if [[ ${#names[@]} -eq 0 ]]; then
+        names=("$(basename "${dir}")")
+    fi
+    for name in "${names[@]}"; do
+        if pacman -Qq "${name}" >/dev/null 2>&1; then
+            return 0
+        fi
+    done
+    return 1
+}
+
+clean_untracked() {
+    local dir="$1"
+    if [[ ! -d "${dir}/.git" ]]; then
+        return 0
+    fi
+    if [[ ${dry_run} -eq 1 ]]; then
+        git -C "${dir}" clean -nffdx | sed "s|^Would remove |Would remove ${dir}/|"
+        return 0
+    fi
+    git -C "${dir}" clean -qffdx
+}
+
+clean_clone() {
+    local dir="${1%/}"
+    # Only touch directories that look like AUR clones.
+    if [[ ! -f "${dir}/PKGBUILD" && ! -f "${dir}/.SRCINFO" ]]; then
+        return 0
+    fi
+    if clone_installed "${dir}"; then
+        clean_untracked "${dir}"
+        return 0
+    fi
+    if [[ ${dry_run} -eq 1 ]]; then
+        echo "Would remove ${dir} (not installed)"
+        return 0
+    fi
+    rm -rf -- "${dir}"
+    echo "Removed ${dir} (not installed)"
+}
+
+size_of() {
+    du -sb "$@" 2>/dev/null | awk '{s += $1} END {print s + 0}'
+}
+
+roots=()
+for root in "${cache_home}/paru/clone" "${cache_home}/yay"; do
+    if [[ -d "${root}" ]]; then
+        roots+=("${root}")
+    fi
+done
+if [[ ${#roots[@]} -eq 0 ]]; then
+    echo "No paru or yay cache found in ${cache_home}."
+    exit 0
+fi
+
+# A running build works inside these clones: a first install is not yet in
+# the pacman database, so its clone would look uninstalled. Try next week.
+if pgrep -u "$(id -u)" -x 'paru|yay|makepkg' >/dev/null; then
+    echo "An AUR helper or makepkg is running; skipping the cleanup."
+    exit 0
+fi
+
+before=$(size_of "${roots[@]}")
+
+shopt -s nullglob
+for root in "${roots[@]}"; do
+    for dir in "${root}"/*/; do
+        # paru keeps PKGBUILD repositories under clone/repo/<name>.
+        if [[ "${root}" == */paru/clone && "$(basename "${dir}")" == repo ]]; then
+            for repo in "${dir}"*/; do
+                clean_untracked "${repo%/}"
+            done
+            continue
+        fi
+        clean_clone "${dir}"
+    done
+done
+
+if [[ ${dry_run} -eq 1 ]]; then
+    exit 0
+fi
+after=$(size_of "${roots[@]}")
+echo "Freed $(numfmt --to=iec $((before - after)))."
