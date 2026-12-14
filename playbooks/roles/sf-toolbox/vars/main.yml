@@ -19,6 +19,7 @@ toolbox:
       - openai-codex
       - gopls
       - ripgrep
+      - rsync
       - atuin
       # Tools the sparkdock shell uses, as sparkdock installs them on macOS.
       - starship
@@ -62,6 +63,7 @@ toolbox:
   debian:
     apt:
       - libnss3-tools
+      - rsync
     # Packages from the NetBird apt repository, which tasks/netbird-debian.yml
     # adds with a pinned signing key.
     netbird_apt:

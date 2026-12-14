@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- `sf-toolbox` installs `rsync` on Arch Linux
+- `sf-toolbox` installs `rsync` on Arch Linux and Debian/Ubuntu
 - `sf-toolbox` cleans package caches weekly on Arch-based systems: `paccache` keeps two versions and drops uninstalled packages and stale download folders, and a user timer cleans the paru and yay caches, also on demand with `ajust aur-cache-clean`
 - `sf-toolbox` installs the `herdr-core` package (`hc`) on Arch x86_64 machines without a desktop session
 - `sf-toolbox` installs the NetBird client, `netbird` and `netbird-ui`, on Debian/Ubuntu from the NetBird apt repository with a pinned signing key; the package enables the daemon
