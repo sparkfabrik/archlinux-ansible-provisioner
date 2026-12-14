@@ -35,6 +35,7 @@
         - htop
         - mesa
         - p7zip
+        - rsync
         - git
         - tree
         - usbutils
