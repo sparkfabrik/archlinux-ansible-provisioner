@@ -35,6 +35,7 @@
       ansible.builtin.systemd:
         name: paccache.timer
         enabled: true
+        state: started
         daemon_reload: true
       when:
         - ansible_facts.get('service_mgr') == 'systemd'

@@ -53,7 +53,7 @@ clean_untracked() {
         return 0
     fi
     if [[ ${dry_run} -eq 1 ]]; then
-        git -C "${dir}" clean -ndfx | sed "s|^Would remove |Would remove ${dir}/|"
+        git -C "${dir}" clean -nffdx | sed "s|^Would remove |Would remove ${dir}/|"
         return 0
     fi
     git -C "${dir}" clean -qffdx
@@ -89,6 +89,13 @@ for root in "${cache_home}/paru/clone" "${cache_home}/yay"; do
 done
 if [[ ${#roots[@]} -eq 0 ]]; then
     echo "No paru or yay cache found in ${cache_home}."
+    exit 0
+fi
+
+# A running build works inside these clones: a first install is not yet in
+# the pacman database, so its clone would look uninstalled. Try next week.
+if pgrep -u "$(id -u)" -x 'paru|yay|makepkg' >/dev/null; then
+    echo "An AUR helper or makepkg is running; skipping the cleanup."
     exit 0
 fi
 
