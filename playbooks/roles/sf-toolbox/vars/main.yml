@@ -27,6 +27,7 @@ toolbox:
       - zoxide
       - eza
       - bat
+      - less
       - fd
       - chafa
       - thefuck
@@ -64,6 +65,7 @@ toolbox:
     apt:
       - libnss3-tools
       - rsync
+      - less
     # Packages from the NetBird apt repository, which tasks/netbird-debian.yml
     # adds with a pinned signing key.
     netbird_apt:
