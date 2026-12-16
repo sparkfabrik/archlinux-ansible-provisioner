@@ -21,6 +21,7 @@ toolbox:
       - ripgrep
       - rsync
       - atuin
+      - btop
       # Tools the sparkdock shell uses, as sparkdock installs them on macOS.
       - starship
       - fzf
@@ -87,6 +88,7 @@ toolbox:
       - gopls
       - ripgrep
       - atuin
+      - btop
       # Tools the sparkdock shell uses, as sparkdock installs them on macOS.
       - starship
       - fzf
@@ -139,6 +141,7 @@ toolbox:
     - ajust
     - rg
     - atuin
+    - btop
     - starship
     - fzf
     - zoxide
