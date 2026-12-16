@@ -10,8 +10,8 @@ env:
   NONINTERACTIVE: "1"
 
 jobs:
-  codex-migration:
-    name: Codex npm migration
+  installer-tests:
+    name: Installer tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -19,8 +19,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y ansible python3-yaml
-      - name: Test migration without changing system packages
-        run: /usr/bin/python3 -m unittest discover -s tests -p test_codex_migration.py -v
+      - name: Test the installer without changing system packages
+        run: /usr/bin/python3 -m unittest discover -s tests -p test_toolbox_install.py -v
 
   toolbox-ubuntu-2404:
     name: Ubuntu 24.04

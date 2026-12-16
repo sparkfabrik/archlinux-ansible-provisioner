@@ -1,11 +1,10 @@
-"""Run with python3 -m unittest discover -s tests -p test_codex_migration.py -v.
+"""Run with python3 -m unittest discover -s tests -p test_toolbox_install.py -v.
 
-Real Ansible task flow, with package managers and packaged Codex replaced by
-inert fixtures. No system packages, user installations or privileges are changed.
+Real Ansible task flow, with package managers replaced by inert fixtures.
+No system packages, user installations or privileges are changed.
 """
 
 import getpass
-import importlib.util
 import json
 import os
 import shlex
@@ -19,16 +18,11 @@ import yaml
 
 REPO = Path(__file__).resolve().parents[1]
 ROLE = REPO / "playbooks/roles/sf-toolbox"
-spec = importlib.util.spec_from_file_location(
-    "prefix", REPO / "bin/common/codex-npm-prefix.py"
-)
-prefix = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(prefix)
 
 
-class MigrationTest(unittest.TestCase):
+class ToolboxInstallTest(unittest.TestCase):
     def setUp(self):
-        self.root = Path(tempfile.mkdtemp(prefix="codex-migration-"))
+        self.root = Path(tempfile.mkdtemp(prefix="toolbox-install-"))
         self.home = self.root / "home"
         self.npm_prefix = self.home / "custom prefix"
         self.bin = self.npm_prefix / "bin"
@@ -40,19 +34,10 @@ class MigrationTest(unittest.TestCase):
         self.codex = self.bin / "codex"
         self.codex.symlink_to(target)
         self.log = self.root / "calls.jsonl"
-        self.packaged = self.root / "packaged-codex"
         self.env = os.environ | {
             "HOME": str(self.home),
             "PATH": str(self.bin) + os.pathsep + os.environ["PATH"],
         }
-
-    def test_prefix_recognition(self):
-        self.assertEqual(prefix.user_prefix(self.codex, self.home), self.npm_prefix)
-        self.assertIsNone(prefix.user_prefix(self.codex.resolve(), self.home))
-        self.assertIsNone(prefix.user_prefix(self.codex, self.home / "other"))
-        other = self.bin / "other-codex"
-        other.symlink_to(self.root / "unrelated")
-        self.assertIsNone(prefix.user_prefix(other, self.home))
 
     def conflict_script(self, tool):
         source = (REPO / "bin/install.linux").read_text()
@@ -73,36 +58,26 @@ NONINTERACTIVE=0
         (catalog / "playbooks/roles/sf-toolbox/vars/main.yml").write_text(
             f"toolbox:\n  detect: [{tool}]\n"
         )
-        for name in ("parse-toolbox-packages.py", "codex-npm-prefix.py"):
-            (catalog / "bin/common" / name).symlink_to(REPO / "bin/common" / name)
+        parser = "bin/common/parse-toolbox-packages.py"
+        (catalog / parser).symlink_to(REPO / parser)
         return (
             bootstrap
             + functions
             + f"\nREPO_DIR={shlex.quote(str(catalog))}\ncheck_conflicts\n"
         )
 
-    def test_conflict_check_allows_only_recognized_npm_codex(self):
-        script = self.conflict_script("codex")
+    def test_conflict_check_reports_npm_codex(self):
         result = subprocess.run(
-            ["bash", "-c", script],
+            ["bash", "-c", self.conflict_script("codex")],
             env=self.env,
             capture_output=True,
             text=True,
             check=False,
         )
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.codex.rename(self.bin / "saved-npm-codex")
-        self.codex.write_text("#!/bin/sh\nexit 0\n")
-        self.codex.chmod(0o755)
-        result = subprocess.run(
-            ["bash", "-c", script],
-            env=self.env,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
+        output = result.stdout + result.stderr
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("Conflicting tools detected", result.stdout + result.stderr)
+        self.assertIn("Conflicting tools detected", output)
+        self.assertIn("npm uninstall -g @openai/codex", output)
 
     def test_conflict_check_resolves_symlinked_usr_bin(self):
         # Arch links /usr/sbin to /usr/bin; Herdr panes list /usr/sbin first.
@@ -116,40 +91,6 @@ NONINTERACTIVE=0
             check=False,
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-
-    def test_wrapper_passes_user_path_as_json(self):
-        source = (REPO / "bin/install.linux").read_text()
-        function = source[
-            source.index("run_ansible() {") : source.index("create_symlink() {")
-        ]
-        sudo = self.bin / "sudo"
-        sudo.write_text(
-            f"#!{sys.executable}\nimport json,os,sys\nfrom pathlib import Path\nPath(os.environ['CAPTURE']).write_text(json.dumps(sys.argv[1:]))\n"
-        )
-        sudo.chmod(0o755)
-        galaxy = self.bin / "ansible-galaxy"
-        galaxy.write_text("#!/bin/sh\nexit 0\n")
-        galaxy.chmod(0o755)
-        capture = self.root / "ansible-args.json"
-        script = f"""set -eu
-log_info() {{ :; }}
-log_error() {{ :; }}
-yaml_python() {{ printf '%s' {shlex.quote(sys.executable)}; }}
-REPO_DIR={shlex.quote(str(REPO))}
-{function}
-run_ansible
-"""
-        result = subprocess.run(
-            ["bash", "-c", script],
-            env=self.env | {"CAPTURE": str(capture)},
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        self.assertEqual(result.returncode, 0, result.stderr)
-        args = json.loads(capture.read_text())
-        passed = json.loads(args[args.index("--extra-vars") + 1])
-        self.assertEqual(passed, {"sf_toolbox_user_path": self.env["PATH"]})
 
     def run_play(self, mode="success", omarchy=False):
         modules = (
@@ -173,10 +114,6 @@ m.exit_json(changed=False)
 """
         for name in ("pacman", "npm", "homebrew", "homebrew_cask"):
             (modules / f"{name}.py").write_text(mock)
-        self.packaged.write_text(
-            f"#!{sys.executable}\nimport os\nfrom pathlib import Path\np=Path(os.environ['FIXTURE_LOG'])\np.open('a').write('{{\"verify\":true}}\\n')\nraise SystemExit(1 if os.environ['FIXTURE_MODE']=='bad-binary' else 0)\n"
-        )
-        self.packaged.chmod(0o755)
         # `pacman -T` lists missing packages and exits 127: openai-codex is the
         # one the fixture installs, everything else counts as present.
         pacman_bin = self.root / "pacman-bin"
@@ -191,19 +128,8 @@ m.exit_json(changed=False)
             f"#!{sys.executable}\nimport json,os,sys\nfrom pathlib import Path\nPath(os.environ['FIXTURE_LOG']).open('a').write(json.dumps({{'mise':sys.argv[1:]}})+'\\n')\n"
         )
         mise.chmod(0o755)
-        npm = self.bin / "npm"
-        npm.write_text(
-            f"#!{sys.executable}\nimport json,os,sys\nfrom pathlib import Path\np=Path(os.environ['FIXTURE_LOG'])\np.open('a').write(json.dumps({{'npm':sys.argv[1:],'home':os.environ['HOME']}})+'\\n')\nlink=Path(sys.argv[sys.argv.index('--prefix')+1])/'bin/codex'\nlink.rename(link.with_name('migrated-codex'))\n"
-        )
-        npm.chmod(0o755)
         tasks = yaml.safe_load((ROLE / "tasks/packages.yml").read_text())
-        # Redirect the absolute packaged executable only; retain task order, conditions and rescue.
-        verify = tasks[-1]["block"][0]["ansible.builtin.command"]["argv"]
-        self.assertIn("/usr/bin/codex", verify[0])
-        self.assertIn("/home/linuxbrew/.linuxbrew/bin/codex", verify[0])
-        verify[0] = str(self.packaged)
         config = yaml.safe_load((ROLE / "vars/main.yml").read_text())["toolbox"]
-        self.assertNotIn("@openai/codex", config["common"]["remove"]["npm"])
         config["arch"]["pacman"] = ["openai-codex"]
         config["arch"]["npm"] = []
         config["arch"]["remove"]["pacman"] = []
@@ -220,7 +146,6 @@ m.exit_json(changed=False)
                     "role_path": str(ROLE),
                     "current_user": getpass.getuser(),
                     "current_home": str(self.home),
-                    "sf_toolbox_user_path": self.env["PATH"],
                     "omarchy_detected": omarchy,
                     "omarchy_mise_tools": ["codex"] if omarchy else [],
                     "omarchy_shadowed_pacman": ["openai-codex"] if omarchy else [],
@@ -261,62 +186,34 @@ m.exit_json(changed=False)
         (self.root / f"{mode}.log").write_text(result.stdout + result.stderr)
         return result
 
-    def npm_calls(self):
-        """The npm invocations the fixture logged, not the packages named npm."""
-        return [
-            call
-            for call in (json.loads(s) for s in self.log.read_text().splitlines())
-            if "npm" in call
-        ]
+    def package_calls(self):
+        """The package module calls the fixture logged."""
+        calls = [json.loads(line) for line in self.log.read_text().splitlines()]
+        return [call for call in calls if call.get("package")]
 
-    def test_success_and_repeated_run(self):
+    def test_missing_package_is_installed(self):
         result = self.run_play()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertFalse(self.codex.exists())
-        calls = [json.loads(s) for s in self.log.read_text().splitlines()]
-        self.assertEqual(calls[-2], {"verify": True})
-        self.assertEqual(
-            calls[-1],
-            {
-                "npm": [
-                    "uninstall",
-                    "--global",
-                    "--prefix",
-                    str(self.npm_prefix),
-                    "@openai/codex",
-                ],
-                "home": str(self.home),
-            },
+        self.assertIn(
+            {"package": ["openai-codex"], "state": "present"}, self.package_calls()
         )
-        result = self.run_play()
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertEqual(len(self.npm_calls()), 1)
 
-    def test_failures_preserve_npm_copy(self):
-        for mode in ("404", "other-error", "bad-binary"):
+    def test_package_failures_are_explained(self):
+        for mode in ("404", "other-error"):
             with self.subTest(mode=mode):
                 result = self.run_play(mode)
                 self.assertNotEqual(result.returncode, 0)
-                self.assertTrue(self.codex.exists())
-                self.assertEqual(self.npm_calls(), [])
                 if mode == "404":
                     self.assertIn("sudo pacman -Syu", result.stdout)
                 if mode == "other-error":
                     self.assertIn("invalid signature", result.stdout)
                     self.assertNotIn("Run `sudo pacman -Syu`", result.stdout)
 
-    def test_omarchy_is_not_migrated(self):
+    def test_omarchy_takes_node_from_mise(self):
         result = self.run_play(omarchy=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertTrue(self.codex.exists())
-        self.assertEqual(self.npm_calls(), [])
-        # Omarchy takes its Node.js from mise, never from pacman.
-        packages = [
-            call
-            for call in (json.loads(s) for s in self.log.read_text().splitlines())
-            if call.get("package")
-        ]
-        self.assertNotIn("npm", [p for call in packages for p in call["package"]])
+        packages = [p for call in self.package_calls() for p in call["package"]]
+        self.assertNotIn("npm", packages)
 
 
 if __name__ == "__main__":
