@@ -18,6 +18,7 @@ toolbox:
       - opencode
       - openai-codex
       - gopls
+      - uv
       - ripgrep
       - rsync
       - atuin
@@ -85,6 +86,7 @@ toolbox:
       - anomalyco/tap/opencode
       - openspec
       - gopls
+      - uv
       - ripgrep
       - atuin
       # Tools the sparkdock shell uses, as sparkdock installs them on macOS.
@@ -158,6 +160,7 @@ toolbox:
     - typescript-language-server
     - pyright-langserver
     - gopls
+    - uv
 
   # ─── Upterm release (Arch Linux and Omarchy) ────────────────────────────
   upterm:

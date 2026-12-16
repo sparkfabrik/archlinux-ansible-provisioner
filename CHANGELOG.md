@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `sf-toolbox` installs `uv` on Arch Linux and Debian/Ubuntu
 - `sf-toolbox` installs `less` on Arch Linux and Debian/Ubuntu, so `bat` no longer warns about a missing pager
 - `sf-toolbox` installs `rsync` on Arch Linux and Debian/Ubuntu
 - `sf-toolbox` cleans package caches weekly on Arch-based systems: `paccache` keeps two versions and drops uninstalled packages and stale download folders, and a user timer cleans the paru and yay caches, also on demand with `ajust aur-cache-clean`
