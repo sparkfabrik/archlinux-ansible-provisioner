@@ -18,6 +18,7 @@ toolbox:
       - opencode
       - openai-codex
       - gopls
+      - uv
       - ripgrep
       - rsync
       - atuin
@@ -86,6 +87,7 @@ toolbox:
       - anomalyco/tap/opencode
       - openspec
       - gopls
+      - uv
       - ripgrep
       - atuin
       - btop
@@ -161,6 +163,7 @@ toolbox:
     - typescript-language-server
     - pyright-langserver
     - gopls
+    - uv
 
   # ─── Upterm release (Arch Linux and Omarchy) ────────────────────────────
   upterm:
