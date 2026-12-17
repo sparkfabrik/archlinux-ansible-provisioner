@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `sf-toolbox` installs the ALSA library on Arch Linux and Debian/Ubuntu, so Playwright's Chromium starts
 - `sf-toolbox` installs `uv` on Arch Linux and Debian/Ubuntu
 - `sf-toolbox` installs `less` on Arch Linux and Debian/Ubuntu, so `bat` no longer warns about a missing pager
 - `sf-toolbox` installs `rsync` on Arch Linux and Debian/Ubuntu
