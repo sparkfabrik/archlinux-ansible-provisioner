@@ -38,6 +38,9 @@ toolbox:
       - kubectl
       - kubectx
       - yadm
+      # Nerd Font icons, which the sparkdock starship prompt shows. Terminals
+      # find them through font fallback, whatever font they use.
+      - ttf-nerd-fonts-symbols
       # PHP CLI for PHP tools such as the Drupal.org CLI. Arch ships iconv
       # disabled; tasks/php.yml enables it.
       - php
@@ -113,6 +116,9 @@ toolbox:
     homebrew_casks:
       - claude-code@latest
       - codex
+      # Nerd Font icons, which the sparkdock starship prompt shows; apt has no
+      # package before Ubuntu 26.10. Installed in ~/.local/share/fonts.
+      - font-symbols-only-nerd-font
     # copilot-cli is installed via npm instead of brew cask because the
     # cask definition uses generate_completions_from_executable which is
     # broken on older Homebrew versions (e.g. Ubuntu 24.04).
