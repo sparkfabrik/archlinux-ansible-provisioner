@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Added the Nerd Font symbols to sf-toolbox, so the sparkdock prompt icons show in any terminal font: `ttf-nerd-fonts-symbols` on Arch, the `font-symbols-only-nerd-font` Homebrew cask on Debian/Ubuntu
 - `sf-toolbox` installs the ALSA library on Arch Linux and Debian/Ubuntu, so Playwright's Chromium starts
 - `sf-toolbox` installs `uv` on Arch Linux and Debian/Ubuntu
 - `sf-toolbox` installs `less` on Arch Linux and Debian/Ubuntu, so `bat` no longer warns about a missing pager
