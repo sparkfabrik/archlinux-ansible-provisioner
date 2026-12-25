@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `sf-toolbox` installs `birdcp`, which copies files between your own NetBird devices, on Arch Linux x86_64 from the SparkFabrik pacman repository and on Debian/Ubuntu from Homebrew. Run `birdcp login` and `birdcp service install` once to set it up
 - Added the Nerd Font symbols to sf-toolbox, so the sparkdock prompt icons show in any terminal font: `ttf-nerd-fonts-symbols` on Arch, the `font-symbols-only-nerd-font` Homebrew cask on Debian/Ubuntu
 - `sf-toolbox` installs the ALSA library on Arch Linux and Debian/Ubuntu, so Playwright's Chromium starts
 - `sf-toolbox` installs `uv` on Arch Linux and Debian/Ubuntu
@@ -101,6 +102,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `sf-toolbox` trusts the Homebrew taps before it adds them, as Homebrew 7 requires
 - `sf-toolbox` on Arch Linux no longer reports its own tools as conflicts when `PATH` lists `/usr/sbin` before `/usr/bin`, as Herdr panes do
 - `sf-toolbox` completes on a fresh Arch install: the agent sync runs after `gum` is installed, and the SparkFabrik repository database is synced when it is missing
 - `sf-toolbox` on Arch stops with a message to run it again when its system upgrade replaces Ansible or Python packages, instead of crashing later in the run
