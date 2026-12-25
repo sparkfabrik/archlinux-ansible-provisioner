@@ -49,6 +49,7 @@ toolbox:
     sparkfabrik_pacman:
       - netbird
       - netbird-ui
+      - birdcp
     # The npm packages below need a Node.js runtime, which no other package
     # here pulls in. On vanilla Arch that runtime is a pacman one. On Omarchy
     # it is not: see the npm runtime block in tasks/packages.yml.
@@ -84,6 +85,7 @@ toolbox:
     homebrew_taps:
       - anomalyco/tap
       - owenthereal/upterm
+      - paolomainardi/tap
     homebrew:
       # Node.js runtime for the npm packages below; see tasks/packages.yml.
       - node
@@ -93,6 +95,7 @@ toolbox:
       - glab
       - mkcert
       - anomalyco/tap/opencode
+      - paolomainardi/tap/birdcp
       - openspec
       - gopls
       - uv
@@ -168,6 +171,7 @@ toolbox:
     - yadm
     - rtk
     - herdr
+    - birdcp
     - upterm
     - spark-http-proxy
     - intelephense
