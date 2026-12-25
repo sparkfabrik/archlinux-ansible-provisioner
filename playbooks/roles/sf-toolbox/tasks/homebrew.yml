@@ -87,23 +87,6 @@
         mode: "0644"
       when: user_bashrc.stat.exists
 
-    # Homebrew 7 refuses to add a tap, or load from one, that nobody trusted, so
-    # this comes before the taps are added. Older releases have no `trust`
-    # command and load every tap anyway. The trust store lives under
-    # HOME, so this task keeps the same environment as the Homebrew install
-    # tasks that read it.
-    - name: Trust the Homebrew taps
-      become: true
-      become_user: "{{ system.username | default(current_user) }}"
-      ansible.builtin.command:
-        argv: [/home/linuxbrew/.linuxbrew/bin/brew, trust, --tap, "{{ item }}"]
-      loop: "{{ toolbox.debian.homebrew_taps | default([]) }}"
-      register: homebrew_trust
-      changed_when: "'Already trusted' not in homebrew_trust.stdout and homebrew_trust.rc == 0"
-      failed_when:
-        - homebrew_trust.rc != 0
-        - "'Unknown command' not in homebrew_trust.stderr"
-
     # Homebrew sometimes clones the tap successfully and then exits with
     # "Error: Broken pipe", failing the task even though the tap is in
     # place. That flake has broken CI on main more than once, so retry and
@@ -123,3 +106,19 @@
       failed_when:
         - homebrew_taps is failed
         - "'Broken pipe' not in (homebrew_taps.msg | default(''))"
+
+    # Homebrew 7 refuses to load formulae and casks from a tap nobody trusted.
+    # Older releases have no `trust` command and load every tap anyway. The
+    # trust store lives under HOME, so this task keeps the same environment as
+    # the Homebrew install tasks that read it.
+    - name: Trust the Homebrew taps
+      become: true
+      become_user: "{{ system.username | default(current_user) }}"
+      ansible.builtin.command:
+        argv: [/home/linuxbrew/.linuxbrew/bin/brew, trust, --tap, "{{ item }}"]
+      loop: "{{ toolbox.debian.homebrew_taps | default([]) }}"
+      register: homebrew_trust
+      changed_when: "'Already trusted' not in homebrew_trust.stdout and homebrew_trust.rc == 0"
+      failed_when:
+        - homebrew_trust.rc != 0
+        - "'Unknown command' not in homebrew_trust.stderr"

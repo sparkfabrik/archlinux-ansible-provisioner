@@ -102,7 +102,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- `sf-toolbox` trusts the Homebrew taps before it adds them, as Homebrew 7 requires
 - `sf-toolbox` on Arch Linux no longer reports its own tools as conflicts when `PATH` lists `/usr/sbin` before `/usr/bin`, as Herdr panes do
 - `sf-toolbox` completes on a fresh Arch install: the agent sync runs after `gum` is installed, and the SparkFabrik repository database is synced when it is missing
 - `sf-toolbox` on Arch stops with a message to run it again when its system upgrade replaces Ansible or Python packages, instead of crashing later in the run
