@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `sf-toolbox` installs `unzip` on Arch Linux and Debian/Ubuntu
 - `sf-toolbox` installs `birdcp`, which copies files between your own NetBird devices, on Arch Linux x86_64 from the SparkFabrik pacman repository and on Debian/Ubuntu from Homebrew. Run `birdcp login` and `birdcp service install` once to set it up
 - Added the Nerd Font symbols to sf-toolbox, so the sparkdock prompt icons show in any terminal font: `ttf-nerd-fonts-symbols` on Arch, the `font-symbols-only-nerd-font` Homebrew cask on Debian/Ubuntu
 - `sf-toolbox` installs the ALSA library on Arch Linux and Debian/Ubuntu, so Playwright's Chromium starts

@@ -23,6 +23,7 @@ toolbox:
       - uv
       - ripgrep
       - rsync
+      - unzip
       - atuin
       - btop
       # Tools the sparkdock shell uses, as sparkdock installs them on macOS.
@@ -76,6 +77,7 @@ toolbox:
       # (libasound2, libasound2t64). Playwright's Chromium needs it.
       - libasound2-dev
       - rsync
+      - unzip
       - less
     # Packages from the NetBird apt repository, which tasks/netbird-debian.yml
     # adds with a pinned signing key.
