@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `sf-toolbox` syncs AI harness skills and agent profiles automatically every 4 hours when there are updates, keeping local changes. Set `"auto_sync": false` in `~/.config/sparkdock/harness.json` to turn it off
 - `sf-toolbox` installs `dust` on Arch Linux and Debian/Ubuntu
 - `sf-toolbox` installs `unzip` on Arch Linux and Debian/Ubuntu
 - `sf-toolbox` installs `birdcp`, which copies files between your own NetBird devices, on Arch Linux x86_64 from the SparkFabrik pacman repository and on Debian/Ubuntu from Homebrew. Run `birdcp login` and `birdcp service install` once to set it up

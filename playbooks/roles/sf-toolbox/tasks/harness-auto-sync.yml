@@ -1,0 +1,74 @@
+---
+# The sync script ships with sparkdock (sparkfabrik/sparkdock#808), which owns the
+# opt-out ("auto_sync": false in ~/.config/sparkdock/harness.json) and the log.
+- name: Sync AI coding agent resources automatically
+  tags: [sf-toolbox, ai-harness, harness-auto-sync]
+  become: true
+  block:
+    - name: Install the harness sync user service
+      ansible.builtin.copy:
+        dest: /etc/systemd/user/sf-harness-sync.service
+        mode: "0644"
+        content: |
+          [Unit]
+          Description=Sync SparkFabrik agent skills and profiles
+          ConditionPathExists={{ harness_sync_script }}
+
+          [Service]
+          Type=oneshot
+          Environment=PATH=/usr/local/bin:/usr/bin:/bin:/home/linuxbrew/.linuxbrew/bin
+          ExecStart={{ harness_sync_script }} --auto
+          Nice=19
+          IOSchedulingClass=idle
+      vars:
+        harness_sync_script: "{{ sparkdock.path | default('%h/.local/spark/sparkdock') }}/bin/sparkdock-agents-sync"
+      register: harness_sync_service
+
+    - name: Install the harness sync user timer
+      ansible.builtin.copy:
+        dest: /etc/systemd/user/sf-harness-sync.timer
+        mode: "0644"
+        content: |
+          [Unit]
+          Description=Sync SparkFabrik agent skills and profiles every 4 hours
+
+          [Timer]
+          OnCalendar=00/4:00
+          RandomizedDelaySec=30min
+          Persistent=true
+
+          [Install]
+          WantedBy=timers.target
+      register: harness_sync_timer
+
+    # Equivalent to `systemctl --global enable`, which needs no running
+    # manager: the timer starts in every user session from the next login.
+    - name: Ensure the global user timers directory exists
+      ansible.builtin.file:
+        path: /etc/systemd/user/timers.target.wants
+        state: directory
+        mode: "0755"
+
+    - name: Enable the harness sync timer for every user
+      ansible.builtin.file:
+        src: /etc/systemd/user/sf-harness-sync.timer
+        dest: /etc/systemd/user/timers.target.wants/sf-harness-sync.timer
+        state: link
+
+    # Best effort: without a running user manager the timer starts at login.
+    - name: Start the harness sync timer in the current session
+      ansible.builtin.shell: |
+        uid=$(id -u {{ harness_sync_user | quote }})
+        [ -S "/run/user/${uid}/bus" ] || exit 0
+        user_systemctl() {
+          runuser -u {{ harness_sync_user | quote }} -- \
+            env XDG_RUNTIME_DIR="/run/user/${uid}" systemctl --user "$@"
+        }
+        user_systemctl daemon-reload && user_systemctl restart sf-harness-sync.timer
+      vars:
+        harness_sync_user: "{{ system.username | default(current_user) }}"
+      when:
+        - harness_sync_service is changed or harness_sync_timer is changed
+        - not ansible_check_mode
+      changed_when: false
+      failed_when: false
