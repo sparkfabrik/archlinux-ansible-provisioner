@@ -26,6 +26,7 @@ toolbox:
       - unzip
       - atuin
       - btop
+      - dust
       # Tools the sparkdock shell uses, as sparkdock installs them on macOS.
       - starship
       - fzf
@@ -104,6 +105,7 @@ toolbox:
       - ripgrep
       - atuin
       - btop
+      - dust
       # Tools the sparkdock shell uses, as sparkdock installs them on macOS.
       - starship
       - fzf
@@ -160,6 +162,7 @@ toolbox:
     - rg
     - atuin
     - btop
+    - dust
     - starship
     - fzf
     - zoxide
