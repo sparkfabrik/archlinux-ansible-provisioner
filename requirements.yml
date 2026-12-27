@@ -1,2 +1,4 @@
 collections:
-  - name: kewlfft.aur
+  - name: https://github.com/kewlfft/ansible-aur.git
+    type: git
+    version: v0.13.1
