@@ -108,6 +108,9 @@
 - name: Remove the legacy sparkfabrik-plugins Claude Code marketplace
   import_tasks: claude-plugin-cleanup.yml
 
+- name: Sync AI coding agent resources automatically
+  ansible.builtin.import_tasks: harness-auto-sync.yml
+
 - name: Clean package caches automatically
   import_tasks: pkg-cache-cleanup.yml
 
