@@ -34,7 +34,10 @@ jobs:
         run: |
           pacman-key --init
           pacman -Syu --noconfirm --needed git ansible-core python-yaml python-jsonschema
-          ansible-galaxy collection install community.general
+          # From GitHub, so the job runs while Galaxy is down. --no-deps skips an
+          # inventory-only dependency that is resolved through Galaxy.
+          ansible-galaxy collection install --no-deps \
+            git+https://github.com/ansible-collections/community.general.git,14.1.0
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
