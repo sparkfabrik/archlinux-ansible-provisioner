@@ -58,7 +58,10 @@ jobs:
           if [ "${PLATFORM}" = arch ]; then
             pacman-key --init
             pacman -Syu --noconfirm ansible-core git
-            ansible-galaxy collection install community.general
+            # From GitHub, so the job runs while Galaxy is down. --no-deps skips an
+            # inventory-only dependency that is resolved through Galaxy.
+            ansible-galaxy collection install --no-deps \
+              git+https://github.com/ansible-collections/community.general.git,14.1.0
           else
             apt-get update
             apt-get install -y ansible-core python3-apt ca-certificates git
