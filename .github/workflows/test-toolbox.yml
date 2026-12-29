@@ -9,6 +9,9 @@ on:
 env:
   NONINTERACTIVE: "1"
 
+permissions:
+  contents: read
+
 jobs:
   installer-tests:
     name: Installer tests
