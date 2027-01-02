@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `VERBOSE=1 sf-toolbox` prints the standard Ansible output
 - `sf-toolbox` syncs AI harness skills and agent profiles automatically every 4 hours when there are updates, keeping local changes. Set `"auto_sync": false` in `~/.config/sparkdock/harness.json` to turn it off
 - `sf-toolbox` installs `dust` on Arch Linux and Debian/Ubuntu
 - `sf-toolbox` installs `unzip` on Arch Linux and Debian/Ubuntu
@@ -76,6 +77,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `sf-toolbox` prints one line per task and a recap of the changes, and saves the full detail in `~/.cache/sparkdock/sf-toolbox.log`
 - `sf-toolbox` installs the Herdr desktop app and herdr-core (`hc`) from the SparkFabrik Arch repository on x86_64 (tags `herdr`, `herdr-app`), and moves home-folder installs to the `herdr-app` and `herdr-core` packages without stopping running terminals
 - Switched ChatGPT desktop on Arch, CachyOS and Omarchy to OpenAI’s signed pacman repository; installed legacy desktop packages migrate automatically, while new installations remain opt-in
 

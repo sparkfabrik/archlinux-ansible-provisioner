@@ -10,6 +10,7 @@
 #   TAGS=sparkdock,ai sf-toolbox            # Partial run
 #   SKIP_TAGS=gcloud,http-proxy sf-toolbox  # Skip specific tags
 #   NONINTERACTIVE=1 sf-toolbox             # Skip prompts (CI/scripts)
+#   VERBOSE=1 sf-toolbox                    # Print the standard Ansible output
 #
 set -euo pipefail
 
@@ -39,6 +40,7 @@ show_help() {
   printf "    CONFIG         Path to config YAML (default: config/default.yaml)\n"
   printf "    SPARKFABRIK_ARCH_REPO Set to 0 to skip binary repository configuration (enabled by default)\n"
   printf "    NONINTERACTIVE Set to 1 to skip all interactive prompts\n"
+  printf "    VERBOSE        Set to 1 to print the standard Ansible output\n"
   printf "\n"
   printf "  %sOptions:%s\n" "${BOLD}" "${NC}"
   printf "    -h, --help     Show this help message and exit\n"
@@ -454,6 +456,29 @@ clone_or_update() {
   fi
 }
 
+# Set ANSIBLE_OUTPUT_ENV to the variables that select the compact output of
+# sparkdock. The playbook clones sparkdock, so the first run on a machine, or a
+# clone that is too old, keeps the standard output.
+compact_output_env() {
+  ANSIBLE_OUTPUT_ENV=()
+  [[ "${VERBOSE:-0}" == "1" || -n "${CI:-}" ]] && return 0
+
+  local plugins="${HOME}/.local/spark/sparkdock/ansible/callback_plugins"
+  grep -qs SPARKDOCK_ANSIBLE_LOG "${plugins}/sparkdock_terminal.py" || return 0
+
+  # Create the log here, because Ansible runs as root and would own it.
+  local log="${HOME}/.cache/sparkdock/sf-toolbox.log"
+  mkdir -p "${log%/*}" && (umask 077 && : >"${log}") || return 0
+
+  ANSIBLE_OUTPUT_ENV=(
+    "ANSIBLE_STDOUT_CALLBACK=sparkdock_terminal"
+    "ANSIBLE_CALLBACK_PLUGINS=${plugins}:/usr/share/ansible/plugins/callback"
+    "SPARKDOCK_ANSIBLE_LOG=${log}"
+    # Root must not leave bytecode in the clone of the user.
+    "PYTHONDONTWRITEBYTECODE=1"
+  )
+}
+
 run_ansible() {
   log_info "Installing Ansible dependencies..."
   if ! ansible-galaxy collection install -r "${REPO_DIR}/requirements.yml" --force-with-deps >/dev/null 2>&1; then
@@ -463,7 +488,8 @@ run_ansible() {
   fi
   # ansible.cfg is only read from the current directory, and the installer runs
   # from wherever the user invoked it, so point Ansible at the repository copy.
-  local cmd=(sudo env "ANSIBLE_CONFIG=${REPO_DIR}/ansible.cfg" ansible-playbook "${REPO_DIR}/playbooks/sf-toolbox.yml" -i "localhost," -c local)
+  compact_output_env
+  local cmd=(sudo env "ANSIBLE_CONFIG=${REPO_DIR}/ansible.cfg" "${ANSIBLE_OUTPUT_ENV[@]}" ansible-playbook "${REPO_DIR}/playbooks/sf-toolbox.yml" -i "localhost," -c local)
   [[ "${CHATGPT_DESKTOP:-0}" == "1" ]] && cmd+=(--extra-vars sf_toolbox_chatgpt_desktop=true)
   [[ "${SPARKFABRIK_ARCH_REPO:-1}" == "0" ]] && cmd+=(--extra-vars sf_toolbox_arch_repo=false)
   [[ -n "${TAGS:-}" ]] && cmd+=(--tags "${TAGS}")
