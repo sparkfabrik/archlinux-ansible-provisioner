@@ -92,6 +92,42 @@ NONINTERACTIVE=0
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
+    def output_env(self, **env):
+        source = (REPO / "bin/install.linux").read_text()
+        function = source[
+            source.index("compact_output_env() {") : source.index("run_ansible() {")
+        ]
+        script = (
+            f"set -euo pipefail\n{function}\ncompact_output_env\n"
+            'printf "%s\\n" ${ANSIBLE_OUTPUT_ENV[@]+"${ANSIBLE_OUTPUT_ENV[@]}"}'
+        )
+        base = {k: v for k, v in self.env.items() if k not in ("CI", "VERBOSE")}
+        return subprocess.run(
+            ["bash", "-c", script],
+            env=base | env,
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout
+
+    def test_compact_output_needs_a_recent_sparkdock(self):
+        self.assertEqual(self.output_env().strip(), "")
+        plugins = self.home / ".local/spark/sparkdock/ansible/callback_plugins"
+        plugins.mkdir(parents=True)
+        plugin = plugins / "sparkdock_terminal.py"
+        plugin.write_text("")
+        self.assertEqual(self.output_env().strip(), "")
+
+        plugin.write_text("SPARKDOCK_ANSIBLE_LOG")
+        log = self.home / ".cache/sparkdock/sf-toolbox.log"
+        output = self.output_env()
+        self.assertIn("ANSIBLE_STDOUT_CALLBACK=sparkdock_terminal\n", output)
+        self.assertIn(f"SPARKDOCK_ANSIBLE_LOG={log}\n", output)
+        self.assertEqual(log.stat().st_mode & 0o777, 0o600)
+        for env in ({"CI": "true"}, {"VERBOSE": "1"}):
+            with self.subTest(env=env):
+                self.assertEqual(self.output_env(**env).strip(), "")
+
     def run_play(self, mode="success", omarchy=False):
         modules = (
             self.root

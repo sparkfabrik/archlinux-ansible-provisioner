@@ -8,7 +8,8 @@
 #   sudo ansible-playbook playbooks/sf-toolbox.yml -i localhost, -c local
 #   sudo ansible-playbook playbooks/sf-toolbox.yml -i localhost, -c local --tags ai,glab
 
-- hosts: all
+- name: Set up the SparkFabrik toolbox
+  hosts: all
   vars:
     sparkdock_default_path: "{{ current_home }}/.local/spark/sparkdock"
     sparkfabrik: true

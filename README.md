@@ -29,7 +29,10 @@ bash <(curl -fsSL https://raw.githubusercontent.com/sparkfabrik/archlinux-ansibl
 sf-toolbox                              # Update all tools
 TAGS=ai,glab sf-toolbox                 # Run specific tags only
 SKIP_TAGS=gcloud sf-toolbox             # Skip specific tags
+VERBOSE=1 sf-toolbox                    # Print the standard Ansible output
 ```
+
+Sf-toolbox prints one line per task, with its messages, warnings and failures, and ends with a recap of what changed. The commands, output and errors of the last run are in `~/.cache/sparkdock/sf-toolbox.log`. The first run on a machine prints the standard Ansible output, because the compact one comes from the sparkdock clone that this run creates.
 
 On Arch, CachyOS and Omarchy, sf-toolbox leaves the system alone when every toolbox package is installed; `sudo pacman -Syu` keeps them current. When it must install a package, it upgrades the whole system in the same step, because installing or upgrading packages alone is a partial upgrade, which Arch does not support.
 
